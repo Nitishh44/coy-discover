@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { PointerEvent } from "react";
+import type { KeyboardEvent, PointerEvent } from "react";
 import { Icon } from "./Icon";
 import type { Profile, SwipeAction } from "@/lib/types";
 
@@ -52,6 +52,19 @@ export function ProfileCard({ profile, swipeAnimation, onSwipe }: ProfileCardPro
     setDragX(0);
   }
 
+  function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
+    if (swipeAnimation) {
+      return;
+    }
+    if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      onSwipe("pass");
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      onSwipe("like");
+    }
+  }
+
   const dragStyle =
     dragX === 0
       ? undefined
@@ -59,13 +72,16 @@ export function ProfileCard({ profile, swipeAnimation, onSwipe }: ProfileCardPro
 
   return (
     <article
-      aria-label={`${profile.name}, ${profile.age}`}
+      aria-label={`${profile.name}, ${profile.age}. Use left arrow to pass or right arrow to like.`}
       className={`profile-card${swipeAnimation ? ` profile-card--${swipeAnimation}` : ""}`}
+      onKeyDown={handleKeyDown}
       onPointerCancel={cancelDrag}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={finishDrag}
+      role="group"
       style={dragStyle}
+      tabIndex={swipeAnimation ? -1 : 0}
     >
       <div className="profile-card__photo-fallback" aria-hidden="true">
         {profile.name.charAt(0)}
@@ -75,10 +91,15 @@ export function ProfileCard({ profile, swipeAnimation, onSwipe }: ProfileCardPro
       <img
         alt={`${profile.name}'s profile photo`}
         className="profile-card__photo"
+        decoding="async"
+        draggable={false}
+        fetchPriority="high"
+        height="600"
         onError={(event) => {
           event.currentTarget.style.display = "none";
         }}
         src={profile.photo}
+        width="480"
       />
       <div className="profile-card__shade" />
 
@@ -94,7 +115,7 @@ export function ProfileCard({ profile, swipeAnimation, onSwipe }: ProfileCardPro
       <div className="profile-card__topline">
         <span className="profile-card__online">
           <span className="online-dot" />
-          Around today
+          Demo profile
         </span>
         <span className="profile-card__number">A GOOD FIRST IMPRESSION</span>
       </div>

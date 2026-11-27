@@ -6,6 +6,11 @@ Coy Discover is a responsive, swipe-based people discovery app built as a standa
 
 - Mobile-first Discover feed with one profile at a time
 - Swipe with touch or pointer gestures, or use the Like and Pass buttons
+- Keyboard swiping with the left and right arrow keys
+- Responsive desktop sidebar and mobile bottom navigation
+- Accessible mutual-match dialog with Escape-key dismissal
+- Profile-image fallbacks for unavailable external portraits
+- UI labels clearly distinguish seeded demonstration profiles and sample locations
 - Smooth card transitions, match celebration, loading feedback, and empty states
 - Home placeholder, Discover, and Matches navigation
 - Thirty seeded profiles with bios, locations, interests, and portrait placeholders

@@ -43,7 +43,9 @@ export function DiscoverApp() {
   const [isSwiping, setIsSwiping] = useState(false);
   const [swipeAnimation, setSwipeAnimation] = useState<SwipeAction | null>(null);
   const [matchToCelebrate, setMatchToCelebrate] = useState<Profile | null>(null);
+  const [profileToView, setProfileToView] = useState<Profile | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [swipeFeedback, setSwipeFeedback] = useState("");
   const currentProfile = feed[0];
 
   useEffect(() => {
@@ -97,6 +99,13 @@ export function DiscoverApp() {
       });
 
       setFeed((profiles) => profiles.filter((profile) => profile.id !== swipedProfile.id));
+      setSwipeFeedback(
+        action === "pass"
+          ? `${swipedProfile.name} was passed`
+          : result.matched
+            ? `You matched with ${swipedProfile.name}`
+            : `${swipedProfile.name} was liked`,
+      );
       const matchedProfile = result.profile;
       if (result.matched && matchedProfile) {
         setMatches((current) =>
@@ -158,11 +167,15 @@ export function DiscoverApp() {
 
   function openMatchesView() {
     setMatchToCelebrate(null);
+    setProfileToView(null);
     setView("matches");
   }
 
   return (
     <div className="app-shell">
+      <p aria-live="polite" className="sr-only">
+        {swipeFeedback}
+      </p>
       <aside className="sidebar">
         <Link aria-label="Coy Discover home" className="brand" href="/">
           <span className="brand__mark">
@@ -204,13 +217,13 @@ export function DiscoverApp() {
           <div className="sidebar__profile-avatar">N</div>
           <div>
             <strong>Nia Carter</strong>
-            <span>Your profile</span>
+            <span>Demo profile</span>
           </div>
-          <span className="sidebar__profile-status" aria-label="Online" />
+          <span className="sidebar__profile-status" aria-hidden="true" title="Demo profile" />
         </div>
       </aside>
 
-      <main className="main-panel">
+      <main aria-busy={isLoading || isSwiping} className="main-panel">
         <header className="topbar">
           <Link aria-label="Coy Discover" className="brand brand--mobile" href="/">
             <span className="brand__mark">
@@ -247,7 +260,7 @@ export function DiscoverApp() {
                 <div>
                   <span className="eyebrow">THE FEELING IS MUTUAL</span>
                   <h1 id="matches-title">Your matches<span>.</span></h1>
-                  <p>Good things start with a hello. Here are the people who liked you back.</p>
+                  <p>Mutual matches from this seeded demo. Good things start with a hello.</p>
                 </div>
                 <span className="matches-view__count">
                   {matches.length} {matches.length === 1 ? "connection" : "connections"}
@@ -288,10 +301,14 @@ export function DiscoverApp() {
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           alt={`${profile.name}'s profile photo`}
+                          decoding="async"
+                          height="460"
+                          loading="lazy"
                           onError={(event) => {
                             event.currentTarget.style.display = "none";
                           }}
                           src={profile.photo}
+                          width="360"
                         />
                       </div>
                       <div className="match-card__body">
@@ -301,7 +318,7 @@ export function DiscoverApp() {
                           </h2>
                           <p>
                             <Icon name="map" />
-                            {profile.location}
+                            {profile.location} · Sample
                           </p>
                         </div>
                         <span className="match-card__mutual">
@@ -309,6 +326,14 @@ export function DiscoverApp() {
                           It&apos;s mutual
                         </span>
                         <p className="match-card__prompt">Your next hello is yours to write.</p>
+                        <button
+                          className="match-card__action"
+                          onClick={() => setProfileToView(profile)}
+                          type="button"
+                        >
+                          View demo profile
+                          <Icon name="arrow" />
+                        </button>
                       </div>
                     </article>
                   ))}
@@ -338,10 +363,10 @@ export function DiscoverApp() {
                 <div className="discovery-card-column">
                   <div className="discovery-context">
                     <span className="discovery-context__dot" />
-                    <span>YOUR LITTLE CORNER OF THE CITY</span>
+                    <span>DEMO DISCOVERY AREA</span>
                     <span className="discovery-context__divider" />
                     <Icon name="map" />
-                    <span>New York, NY</span>
+                    <span>New York, NY (sample)</span>
                   </div>
 
                   {errorMessage ? (
@@ -461,6 +486,14 @@ export function DiscoverApp() {
           onClose={closeMatchDialog}
           onMatches={openMatchesView}
           profile={matchToCelebrate}
+        />
+      ) : null}
+      {profileToView ? (
+        <MatchDialog
+          mode="profile"
+          onClose={() => setProfileToView(null)}
+          onMatches={() => setProfileToView(null)}
+          profile={profileToView}
         />
       ) : null}
     </div>
