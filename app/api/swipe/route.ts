@@ -1,4 +1,8 @@
-import { submitSwipe } from "@/lib/store";
+import {
+  areDatabaseWritesPaused,
+  DatabaseWritesPausedError,
+  submitSwipe,
+} from "@/lib/store";
 import type { SwipeAction } from "@/lib/types";
 
 type SwipeRequest = {
@@ -20,7 +24,24 @@ function isSwipeRequest(value: unknown): value is SwipeRequest {
   );
 }
 
+function writesPausedResponse(): Response {
+  return Response.json(
+    { error: "Swipe submissions are temporarily paused." },
+    {
+      status: 503,
+      headers: {
+        "Cache-Control": "no-store",
+        "Retry-After": "60",
+      },
+    },
+  );
+}
+
 export async function POST(request: Request): Promise<Response> {
+  if (areDatabaseWritesPaused()) {
+    return writesPausedResponse();
+  }
+
   let body: unknown;
   try {
     body = await request.json();
@@ -44,6 +65,10 @@ export async function POST(request: Request): Promise<Response> {
       headers: { "Cache-Control": "no-store, max-age=0" },
     });
   } catch (error) {
+    if (error instanceof DatabaseWritesPausedError) {
+      return writesPausedResponse();
+    }
+
     if (error instanceof Error && error.message === "PROFILE_ALREADY_SWIPED") {
       return Response.json(
         { error: "This profile has already been swiped on." },

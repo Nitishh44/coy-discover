@@ -71,6 +71,8 @@ npm start
 
 No environment variables are required. The persistent `coy-state.json` file is stored in the project's `.data/` directory, which is ignored by Git. To reset the local demo state, stop the server and remove that specific file. On its next request, the app creates fresh state with a seeded mutual match for profile `p-08`.
 
+Set `DATABASE_WRITES_PAUSED=1` to temporarily reject `POST /api/swipe` with `503 Service Unavailable` (`Cache-Control: no-store`, `Retry-After: 60`). Feed and matches reads continue to work; if no state file exists, reads use the seeded state in memory without creating it. Other values do not pause writes.
+
 The JSON store serializes requests within the Node.js process and writes updates to a temporary file before atomically replacing the state file. It is intended for this single-user, single-instance assignment app. A multi-instance or serverless deployment should use a shared transactional database instead.
 
 ## API
@@ -155,6 +157,7 @@ Status codes:
 - `400` — invalid JSON or invalid `profileId` / `action`
 - `404` — `profileId` is not a seeded profile
 - `409` — profile was already swiped with a different action
+- `503` — swipe writes are temporarily paused
 - `500` — feed, match, or persistence operation failed
 
 Example API checks:

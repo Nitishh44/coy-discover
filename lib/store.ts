@@ -19,6 +19,13 @@ type SwipeResult = {
   profile?: Profile;
 };
 
+export class DatabaseWritesPausedError extends Error {
+  constructor() {
+    super("DATABASE_WRITES_PAUSED");
+    this.name = "DatabaseWritesPausedError";
+  }
+}
+
 const runtimeGlobal = globalThis as typeof globalThis & {
   __coyDiscoverStore?: StoreRuntime;
 };
@@ -32,6 +39,10 @@ runtimeGlobal.__coyDiscoverStore = runtime;
 const dataDirectory = path.join(process.cwd(), ".data");
 const stateFilePath = path.join(dataDirectory, "coy-state.json");
 const profilesById = new Map(seedProfiles.map((profile) => [profile.id, profile]));
+
+export function areDatabaseWritesPaused(): boolean {
+  return process.env.DATABASE_WRITES_PAUSED === "1";
+}
 
 function isStoreState(value: unknown): value is StoreState {
   if (!value || typeof value !== "object") {
@@ -87,8 +98,6 @@ async function writeState(state: StoreState): Promise<void> {
 }
 
 async function readState(): Promise<{ state: StoreState; isNew: boolean }> {
-  await mkdir(dataDirectory, { recursive: true });
-
   try {
     const contents = await readFile(stateFilePath, "utf8");
     let parsed: unknown;
@@ -133,10 +142,24 @@ async function withState<T>(
   shouldWrite = false,
 ): Promise<T> {
   return enqueue(async () => {
+    if (shouldWrite && areDatabaseWritesPaused()) {
+      throw new DatabaseWritesPausedError();
+    }
+
     const { state, isNew } = await readState();
+    if (shouldWrite && areDatabaseWritesPaused()) {
+      throw new DatabaseWritesPausedError();
+    }
+
     const result = await operation(state);
     if (isNew || shouldWrite) {
-      await writeState(state);
+      if (areDatabaseWritesPaused()) {
+        if (shouldWrite) {
+          throw new DatabaseWritesPausedError();
+        }
+      } else {
+        await writeState(state);
+      }
     }
     return result;
   });
@@ -167,7 +190,14 @@ export function getMatches(): Promise<Profile[]> {
   });
 }
 
-export function submitSwipe(profileId: string, action: SwipeAction): Promise<SwipeResult | null> {
+export async function submitSwipe(
+  profileId: string,
+  action: SwipeAction,
+): Promise<SwipeResult | null> {
+  if (areDatabaseWritesPaused()) {
+    throw new DatabaseWritesPausedError();
+  }
+
   return withState(
     (state) => {
       const profile = profilesById.get(profileId);
