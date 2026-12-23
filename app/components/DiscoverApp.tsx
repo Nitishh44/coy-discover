@@ -29,6 +29,25 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   return result as T;
 }
 
+async function ensureDemoSession(): Promise<void> {
+  const response = await fetch("/api/demo-session", { method: "POST" });
+  if (response.ok) {
+    return;
+  }
+
+  let message = "Unable to start your demo session. Please try again.";
+  try {
+    const result: unknown = await response.json();
+    if (result && typeof result === "object" && "error" in result) {
+      message = String(result.error);
+    }
+  } catch {
+    // Keep the generic message when the endpoint does not return JSON.
+  }
+
+  throw new Error(message);
+}
+
 const navigation: { view: View; label: string; icon: "home" | "discover" | "heart" }[] = [
   { view: "home", label: "Home", icon: "home" },
   { view: "discover", label: "Discover", icon: "discover" },
@@ -53,6 +72,7 @@ export function DiscoverApp() {
 
     async function loadInitialData() {
       try {
+        await ensureDemoSession();
         const [profiles, currentMatches] = await Promise.all([
           fetchJson<Profile[]>("/api/feed"),
           fetchJson<Profile[]>("/api/matches"),
@@ -90,24 +110,27 @@ export function DiscoverApp() {
     setErrorMessage(null);
     setSwipeAnimation(action);
 
+    await new Promise((resolve) => window.setTimeout(resolve, 220));
+
+    setFeed((profiles) => profiles.filter((profile) => profile.id !== swipedProfile.id));
+    setSwipeFeedback(
+      action === "pass"
+        ? `${swipedProfile.name} was passed`
+        : `${swipedProfile.name} was liked`,
+    );
+    setSwipeAnimation(null);
+    setIsSwiping(false);
+
     try {
-      await new Promise((resolve) => window.setTimeout(resolve, 220));
       const result = await fetchJson<SwipeResponse>("/api/swipe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ profileId: swipedProfile.id, action }),
       });
 
-      setFeed((profiles) => profiles.filter((profile) => profile.id !== swipedProfile.id));
-      setSwipeFeedback(
-        action === "pass"
-          ? `${swipedProfile.name} was passed`
-          : result.matched
-            ? `You matched with ${swipedProfile.name}`
-            : `${swipedProfile.name} was liked`,
-      );
       const matchedProfile = result.profile;
       if (result.matched && matchedProfile) {
+        setSwipeFeedback(`You matched with ${swipedProfile.name}`);
         setMatches((current) =>
           current.some((profile) => profile.id === matchedProfile.id)
             ? current
@@ -116,12 +139,15 @@ export function DiscoverApp() {
         setMatchToCelebrate(matchedProfile);
       }
     } catch (error) {
+      setFeed((profiles) =>
+        profiles.some((profile) => profile.id === swipedProfile.id)
+          ? profiles
+          : [swipedProfile, ...profiles],
+      );
+      setSwipeFeedback("");
       setErrorMessage(
         error instanceof Error ? error.message : "We couldn’t save that swipe. Try again.",
       );
-    } finally {
-      setSwipeAnimation(null);
-      setIsSwiping(false);
     }
   }
 
@@ -139,6 +165,7 @@ export function DiscoverApp() {
     setErrorMessage(null);
     setIsLoading(true);
     try {
+      await ensureDemoSession();
       const [profiles, currentMatches] = await Promise.all([
         fetchJson<Profile[]>("/api/feed"),
         fetchJson<Profile[]>("/api/matches"),
