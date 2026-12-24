@@ -1,5 +1,5 @@
-import { DiscoverApp } from "./components/DiscoverApp";
+import { RoleSwipeApp } from "./components/roleswipe/RoleSwipeApp";
 
 export default function Page() {
-  return <DiscoverApp />;
+  return <RoleSwipeApp />;
 }

@@ -85,3 +85,69 @@ export async function checkSwipeLimit(actorId: string): Promise<RateLimitDecisio
   const identifier = hashIdentifier("actor", actorId);
   return consume(getLimiter("swipe-minute", 30, "1 m"), identifier);
 }
+
+export async function checkAuthSignupLimit(
+  clientIp: string,
+): Promise<RateLimitDecision> {
+  const identifier = hashIdentifier("ip", clientIp);
+  const hourly = await consume(
+    getLimiter("auth-signup-hour", 10, "1 h"),
+    identifier,
+  );
+  if (!hourly.allowed) {
+    return hourly;
+  }
+
+  return consume(getLimiter("auth-signup-ten-minutes", 5, "10 m"), identifier);
+}
+
+export async function checkAuthLoginLimit(
+  clientIp: string,
+  email: string,
+): Promise<RateLimitDecision> {
+  const ipId = hashIdentifier("ip", clientIp);
+  const ipDecision = await consume(
+    getLimiter("auth-login-ip-ten-minutes", 20, "10 m"),
+    ipId,
+  );
+  if (!ipDecision.allowed) {
+    return ipDecision;
+  }
+
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail) {
+    return ipDecision;
+  }
+
+  const emailId = hashIdentifier("email", normalizedEmail);
+  return consume(getLimiter("auth-login-email-15m", 10, "15 m"), emailId);
+}
+
+export async function checkPasswordResetRequestLimit(
+  clientIp: string,
+  email: string,
+): Promise<RateLimitDecision> {
+  const ipId = hashIdentifier("ip", clientIp);
+  const ipDecision = await consume(
+    getLimiter("auth-reset-req-ip-hour", 10, "1 h"),
+    ipId,
+  );
+  if (!ipDecision.allowed) {
+    return ipDecision;
+  }
+
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail) {
+    return ipDecision;
+  }
+
+  const emailId = hashIdentifier("email", normalizedEmail);
+  return consume(getLimiter("auth-reset-req-email-hour", 3, "1 h"), emailId);
+}
+
+export async function checkPasswordResetConfirmLimit(
+  clientIp: string,
+): Promise<RateLimitDecision> {
+  const identifier = hashIdentifier("ip", clientIp);
+  return consume(getLimiter("auth-reset-confirm-15m", 10, "15 m"), identifier);
+}
