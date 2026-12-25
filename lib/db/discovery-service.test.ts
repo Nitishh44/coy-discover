@@ -11,7 +11,7 @@ const database = vi.hoisted(() => ({
 
 vi.mock("@/lib/prisma", () => ({ prisma: database }));
 
-import { SwipeType } from "@/generated/prisma/client";
+import { Prisma, SwipeType } from "@/generated/prisma/client";
 import { DatabaseWritesPausedError } from "./write-pause";
 import {
   createDemoSession,
@@ -112,6 +112,17 @@ describe("database discovery services", () => {
     });
 
     database.swipe.create.mockImplementation(async ({ data }) => {
+      const duplicate = swipes.some(
+        (swipe) =>
+          swipe.swiperActorId === data.swiperActorId &&
+          swipe.swipedActorId === data.swipedActorId,
+      );
+      if (duplicate) {
+        throw new Prisma.PrismaClientKnownRequestError(
+          "Unique constraint failed on the fields: (swiperActorId, swipedActorId)",
+          { code: "P2002", clientVersion: "test" },
+        );
+      }
       swipes.push(data);
       return data;
     });
@@ -184,7 +195,8 @@ describe("database discovery services", () => {
     const result = await submitSwipe("actor-a", profileB.id, "like");
 
     expect(result).toMatchObject({ action: "like", matched: true, profile: { id: "p-b" } });
-    expect(database.swipe.create).not.toHaveBeenCalled();
+    expect(database.swipe.create).toHaveBeenCalledOnce();
+    expect(swipes).toHaveLength(2);
     expect(database.match.create).not.toHaveBeenCalled();
   });
 

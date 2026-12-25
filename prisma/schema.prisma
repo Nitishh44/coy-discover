@@ -17,6 +17,37 @@ enum DiscoveryActorKind {
   DEMO_SESSION
 }
 
+enum WorkMode {
+  REMOTE
+  HYBRID
+  ONSITE
+}
+
+enum JobSource {
+  CURATED
+  USER_PASTED
+  ATS_SYNC
+}
+
+enum JobSwipeAction {
+  SAVE
+  SKIP
+}
+
+enum SavedJobStatus {
+  SAVED
+  APPLIED
+  INTERVIEW
+  OFFER
+  REJECTED
+}
+
+enum FresherVerdict {
+  FRESHER_FRIENDLY
+  CHECK_CAREFULLY
+  HIDDEN_EXPERIENCE
+}
+
 model User {
   id        String   @id @default(cuid())
   email     String   @unique
@@ -24,7 +55,10 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  profile Profile?
+  profile          Profile?
+  candidateProfile CandidateProfile?
+  authSessions        AuthSession[]
+  passwordResetTokens PasswordResetToken[]
 }
 
 model Profile {
@@ -51,7 +85,8 @@ model DemoSession {
   expiresAt DateTime
   createdAt DateTime @default(now())
 
-  discoveryActor DiscoveryActor?
+  discoveryActor   DiscoveryActor?
+  candidateProfile CandidateProfile?
 
   @@index([expiresAt])
 }
@@ -99,4 +134,157 @@ model Match {
 
   @@unique([actorOneId, actorTwoId])
   @@index([actorTwoId])
+}
+
+// ---------- RoleSwipe (Additive Job Discovery Models) ----------
+
+model CandidateProfile {
+  id              String   @id @default(cuid())
+  userId          String?  @unique
+  demoSessionId   String?  @unique
+  fullName        String   @default("Guest Candidate")
+  degree          String   @default("")
+  graduationYear  Int?
+  targetRoles     String[] @default([])
+  skills          String[] @default([])
+  preferredCities String[] @default([])
+  openToRemote    Boolean  @default(true)
+  resumeText      String   @default("")
+  resumeHash      String   @default("")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user        User?        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  demoSession DemoSession? @relation(fields: [demoSessionId], references: [id], onDelete: Cascade)
+
+  createdJobs   JobRole[]         @relation("CandidateCreatedJobs")
+  swipes        JobSwipe[]
+  savedJobs     SavedJob[]
+  matchInsights JobMatchInsight[]
+
+  @@index([skills], type: Gin)
+}
+
+model JobRole {
+  id                   String    @id @default(cuid())
+  externalId           String?   @unique
+  createdByCandidateId String?
+  title                String
+  company              String
+  companyTagline       String    @default("")
+  location             String
+  workMode             WorkMode  @default(ONSITE)
+  salaryText           String    @default("Not disclosed")
+  minLpa               Float?
+  maxLpa               Float?
+  eligibleBatches      Int[]     @default([])
+  eligibleDegrees      String[]  @default([])
+  requiredSkills       String[]  @default([])
+  experienceLabel      String    @default("Fresher")
+  isFresherFriendly    Boolean   @default(true)
+  hiddenExpFlag        Boolean   @default(false)
+  description          String
+  applyUrl             String    @default("")
+  source               JobSource @default(CURATED)
+  isActive             Boolean   @default(true)
+  postedAt             DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  createdByCandidate CandidateProfile? @relation("CandidateCreatedJobs", fields: [createdByCandidateId], references: [id], onDelete: Cascade)
+
+  swipes        JobSwipe[]
+  savedBy       SavedJob[]
+  matchInsights JobMatchInsight[]
+
+  @@index([isActive, source])
+  @@index([workMode, isFresherFriendly])
+  @@index([requiredSkills], type: Gin)
+  @@index([eligibleBatches], type: Gin)
+  @@index([createdByCandidateId])
+}
+
+model JobSwipe {
+  id          String         @id @default(cuid())
+  candidateId String
+  jobId       String
+  action      JobSwipeAction
+  skipReason  String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  candidate CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job       JobRole          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([candidateId, jobId])
+  @@index([candidateId, action])
+  @@index([jobId, action])
+}
+
+model SavedJob {
+  id            String         @id @default(cuid())
+  candidateId   String
+  jobId         String
+  status        SavedJobStatus @default(SAVED)
+  notes         String         @default("")
+  outreachDraft String         @default("")
+  appliedAt     DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  candidate CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job       JobRole          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([candidateId, jobId])
+  @@index([candidateId, status])
+  @@index([jobId])
+}
+
+model JobMatchInsight {
+  id             String         @id @default(cuid())
+  candidateId    String
+  jobId          String
+  resumeHash     String
+  matchScore     Int
+  matchedSkills  String[]       @default([])
+  missingSkills  String[]       @default([])
+  fresherVerdict FresherVerdict @default(FRESHER_FRIENDLY)
+  summary        String         @default("")
+  outreachPitch  String         @default("")
+  engineVersion  String         @default("rule-v1")
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  candidate CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job       JobRole          @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@unique([candidateId, jobId])
+  @@index([candidateId, matchScore])
+  @@index([jobId])
+}
+model AuthSession {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
 }

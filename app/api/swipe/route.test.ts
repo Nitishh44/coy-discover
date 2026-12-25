@@ -65,7 +65,9 @@ describe("POST /api/swipe", () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual(result);
     expect(response.headers.get("cache-control")).toBe("no-store, max-age=0");
-    expect(mocks.submitSwipe).toHaveBeenCalledWith("actor-1", "p-08", "like");
+    expect(mocks.submitSwipe).toHaveBeenCalledWith("actor-1", "p-08", "like", {
+      skipActorCheck: true,
+    });
     expect(mocks.checkSwipeLimit).toHaveBeenCalledWith("actor-1");
     expect(mocks.resolveDemoSessionFromRequest).toHaveBeenCalledWith(requestWithValidSession);
   });

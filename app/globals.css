@@ -31,23 +31,25 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-button,
-a {
-  font: inherit;
-}
+@layer base {
+  button,
+  a {
+    font: inherit;
+  }
 
-button {
-  color: inherit;
-}
+  button {
+    color: inherit;
+  }
 
-button:focus-visible,
-a:focus-visible {
-  outline: 3px solid #e9687680;
-  outline-offset: 3px;
-}
+  button:focus-visible,
+  a:focus-visible {
+    outline: 3px solid #e9687680;
+    outline-offset: 3px;
+  }
 
-button:disabled {
-  cursor: wait;
+  button:disabled {
+    cursor: wait;
+  }
 }
 
 .app-shell {
