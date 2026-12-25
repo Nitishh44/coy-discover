@@ -1,3 +1,7 @@
+import {
+  RateLimitUnavailableError,
+  checkCompanyJobsLimit,
+} from "@/lib/rate-limit";
 import { prisma } from "@/lib/prisma";
 import {
   handleRoleSwipeError,
@@ -34,6 +38,29 @@ async function requireCompanyUser(request: Request) {
       ok: false as const,
       response: jsonNoStore({ error: "Company account required." }, 403),
     };
+  }
+
+  try {
+    const decision = await checkCompanyJobsLimit(user.id);
+    if (!decision.allowed) {
+      return {
+        ok: false as const,
+        response: Response.json(
+          { error: "Too many requests. Please slow down and try again." },
+          {
+            status: 429,
+            headers: {
+              "Retry-After": String(decision.retryAfterSeconds),
+              "Cache-Control": "no-store, max-age=0",
+            },
+          },
+        ),
+      };
+    }
+  } catch (error) {
+    if (!(error instanceof RateLimitUnavailableError)) {
+      throw error;
+    }
   }
 
   return { ok: true as const, user };

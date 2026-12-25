@@ -151,3 +151,9 @@ export async function checkPasswordResetConfirmLimit(
   const identifier = hashIdentifier("ip", clientIp);
   return consume(getLimiter("auth-reset-confirm-15m", 10, "15 m"), identifier);
 }
+export async function checkCompanyJobsLimit(
+  userId: string,
+): Promise<RateLimitDecision> {
+  const identifier = hashIdentifier("company", userId);
+  return consume(getLimiter("company-jobs-minute", 30, "1 m"), identifier);
+}
