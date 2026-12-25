@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/app/components/Icon";
+import { LandingGate } from "./LandingGate";
 import type {
   CandidateProfileDTO,
   JobCardDTO,
@@ -11,6 +12,7 @@ import type {
   SavedJobStatus,
 } from "@/lib/roleswipe/types";
 import { DashboardView } from "./DashboardView";
+import { AtsCheckerView } from "./AtsCheckerView";
 import { DiscoverView, type WorkModeFilter } from "./DiscoverView";
 import { AuthModal, type AuthMode, type ClientAuthUser } from "./AuthModal";
 import { PasteJdModal, type CreatePastedJobPayload } from "./PasteJdModal";
@@ -32,13 +34,14 @@ type SavedJobPatch = {
 type NavItem = {
   id: RoleSwipeTab;
   label: string;
-  icon: "home" | "discover" | "heart" | "users";
+  icon: "home" | "discover" | "heart" | "file" | "users";
 };
 
 const NAV_ITEMS: NavItem[] = [
   { id: "home", label: "Home", icon: "home" },
   { id: "discover", label: "Discover", icon: "discover" },
   { id: "saved", label: "Saved", icon: "heart" },
+  { id: "ats", label: "ATS", icon: "file" },
   { id: "profile", label: "Profile", icon: "users" },
 ];
 
@@ -76,6 +79,14 @@ export function RoleSwipeApp() {
   const [savedJobs, setSavedJobs] = useState<SavedJobDTO[]>([]);
   const [savedLoading, setSavedLoading] = useState(false);
   const [swipeBusy, setSwipeBusy] = useState(false);
+  const jobsRef = useRef<JobCardDTO[]>([]);
+const pendingSwipeChainRef = useRef<Promise<void>>(Promise.resolve());
+const activeSwipesRef = useRef(0);
+const needsSavedRefreshRef = useRef(false);
+
+useEffect(() => {
+  jobsRef.current = jobs;
+}, [jobs]);
 
   const [workMode, setWorkMode] = useState<WorkModeFilter>("ALL");
   const [fresherOnly, setFresherOnly] = useState(false);
@@ -84,6 +95,7 @@ export function RoleSwipeApp() {
 
   const [pasteModalOpen, setPasteModalOpen] = useState(false);
   const [authUser, setAuthUser] = useState<ClientAuthUser | null>(null);
+  const isCompany = authUser?.role === "COMPANY";
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<AuthMode>("login");
   const [authBusy, setAuthBusy] = useState(false);
@@ -346,18 +358,31 @@ export function RoleSwipeApp() {
     setFresherOnly(next);
   }
 
-  const handleSwipe = useCallback(
-    (jobId: string, action: JobSwipeAction, skipReason?: string) => {
-      if (swipeBusy) return;
+ const handleSwipe = useCallback(
+  (jobId: string, action: JobSwipeAction, skipReason?: string) => {
+    const currentJobs = jobsRef.current;
+    const targetIndex = currentJobs.findIndex((item) => item.id === jobId);
+    if (targetIndex === -1) return;
+    const targetJob = currentJobs[targetIndex];
 
-      const targetIndex = jobs.findIndex((item) => item.id === jobId);
-      if (targetIndex === -1) return;
-      const targetJob = jobs[targetIndex];
+    const nextJobs = currentJobs.filter((item) => item.id !== jobId);
+    jobsRef.current = nextJobs;
+    setJobs(nextJobs);
 
-      setSwipeBusy(true);
-      setJobs((prev) => prev.filter((item) => item.id !== jobId));
+    showToast(
+      action === "SAVE"
+        ? `Saved ${targetJob.title}`
+        : skipReason
+          ? `Skipped (${skipReason})`
+          : `Skipped ${targetJob.title}`,
+      action === "SAVE" ? "success" : "info",
+    );
 
-      void (async () => {
+    activeSwipesRef.current += 1;
+
+    pendingSwipeChainRef.current = pendingSwipeChainRef.current
+      .catch(() => undefined)
+      .then(async () => {
         try {
           const response = await fetch("/api/roleswipe/swipe", {
             method: "POST",
@@ -372,24 +397,18 @@ export function RoleSwipeApp() {
             );
           }
 
-          showToast(
-            action === "SAVE"
-              ? `Saved ${targetJob.title}`
-              : skipReason
-                ? `Skipped (${skipReason})`
-                : `Skipped ${targetJob.title}`,
-            action === "SAVE" ? "success" : "info",
-          );
-
-          await Promise.all([
-            fetchDashboard().catch(() => undefined),
-            action === "SAVE" ? refreshSaved() : Promise.resolve(),
-          ]);
+          if (action === "SAVE") {
+            needsSavedRefreshRef.current = true;
+          }
         } catch (error) {
           setJobs((prev) => {
             if (prev.some((item) => item.id === targetJob.id)) return prev;
             const restored = [...prev];
-            restored.splice(Math.min(targetIndex, restored.length), 0, targetJob);
+            restored.splice(
+              Math.min(targetIndex, restored.length),
+              0,
+              targetJob,
+            );
             return restored;
           });
           showToast(
@@ -397,12 +416,22 @@ export function RoleSwipeApp() {
             "error",
           );
         } finally {
-          setSwipeBusy(false);
+          activeSwipesRef.current -= 1;
+          if (activeSwipesRef.current === 0) {
+            const shouldRefreshSaved = needsSavedRefreshRef.current;
+            needsSavedRefreshRef.current = false;
+            void Promise.all([
+              fetchDashboard().catch(() => undefined),
+              shouldRefreshSaved
+                ? Promise.resolve(refreshSaved()).catch(() => undefined)
+                : Promise.resolve(),
+            ]);
+          }
         }
-      })();
-    },
-    [fetchDashboard, jobs, refreshSaved, showToast, swipeBusy],
-  );
+      });
+  },
+  [fetchDashboard, refreshSaved, showToast],
+);
 
   const handleUndo = useCallback(() => {
     if (swipeBusy) return;
@@ -410,6 +439,7 @@ export function RoleSwipeApp() {
 
     void (async () => {
       try {
+        await pendingSwipeChainRef.current.catch(() => undefined);
         const response = await fetch("/api/roleswipe/swipe", {
           method: "DELETE",
           credentials: "same-origin",
@@ -447,6 +477,7 @@ export function RoleSwipeApp() {
 
     void (async () => {
       try {
+        await pendingSwipeChainRef.current.catch(() => undefined);
         const response = await fetch("/api/roleswipe/reset", {
           method: "POST",
           credentials: "same-origin",
@@ -521,6 +552,56 @@ export function RoleSwipeApp() {
       return false;
     }
   }
+  async function handleRemoveSavedJob(jobId: string): Promise<boolean> {
+    try {
+      const response = await fetch(
+        `/api/roleswipe/saved/${encodeURIComponent(jobId)}`,
+        { method: "DELETE" },
+      );
+      if (!response.ok) {
+        return false;
+      }
+      setSavedJobs((prev) => prev.filter((item) => item.jobId !== jobId));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  const handleCandidateUpdated = useCallback(
+    async (nextCandidate: CandidateProfileDTO, refreshScores: boolean) => {
+      setCandidate(nextCandidate);
+      if (!refreshScores) {
+        return;
+      }
+
+      try {
+        const [nextJobs, nextSaved] = await Promise.all([
+          fetchJobsList(workMode, fresherOnly, debouncedSearch),
+          fetchSavedList(),
+          fetchDashboard().then(() => undefined),
+        ]);
+        setJobs(nextJobs);
+        setSavedJobs(nextSaved);
+      } catch (error) {
+        showToast(
+          error instanceof Error
+            ? error.message
+            : "Resume updated, but could not refresh match scores.",
+          "error",
+        );
+      }
+    },
+    [
+      debouncedSearch,
+      fetchDashboard,
+      fetchJobsList,
+      fetchSavedList,
+      fresherOnly,
+      showToast,
+      workMode,
+    ],
+  );
 
   async function handleSaveProfile(
     payload: UpdateProfilePayload,
@@ -665,7 +746,7 @@ export function RoleSwipeApp() {
       setReady(false);
       setBooting(true);
       setBootAttempt((prev) => prev + 1);
-      showToast("Signed out — back in Guest Demo Mode.", "info");
+      showToast("Signed out successfully.", "info");
     } catch (error) {
       showToast(
         error instanceof Error ? error.message : "Could not sign out.",
@@ -692,6 +773,25 @@ export function RoleSwipeApp() {
           </p>
         </div>
       </div>
+    );
+  }
+  if (!authUser) {
+    return (
+      <>
+        <LandingGate
+          onOpenAuth={(mode) => {
+            setAuthModalMode(mode);
+            setAuthModalOpen(true);
+          }}
+        />
+        {authModalOpen ? (
+          <AuthModal
+            initialMode={authModalMode}
+            onClose={() => setAuthModalOpen(false)}
+            onSuccess={handleAuthSuccess}
+          />
+        ) : null}
+      </>
     );
   }
 
@@ -781,6 +881,8 @@ export function RoleSwipeApp() {
             })}
           </nav>
 
+        
+         {isCompany ? (
           <button
             type="button"
             onClick={() => setPasteModalOpen(true)}
@@ -789,6 +891,7 @@ export function RoleSwipeApp() {
             <Icon name="sparkles" className="h-3.5 w-3.5" />
             <span>Paste a JD</span>
           </button>
+         ) : null}
         </div>
 
         {authUser ? (
@@ -871,6 +974,8 @@ export function RoleSwipeApp() {
                 Sign in
               </button>
             )}
+
+           {isCompany ? ( 
             <button
               type="button"
               onClick={() => setPasteModalOpen(true)}
@@ -878,6 +983,7 @@ export function RoleSwipeApp() {
             >
               Paste JD
             </button>
+           ) : null}
           </div>
         </header>
 
@@ -888,7 +994,8 @@ export function RoleSwipeApp() {
               candidate={candidate}
               stats={stats}
               onNavigate={handleNavigate}
-              onOpenPasteJd={() => setPasteModalOpen(true)}
+              onOpenPasteJd={isCompany ? () => setPasteModalOpen(true) : undefined}
+              
             />
           ) : null}
 
@@ -898,6 +1005,7 @@ export function RoleSwipeApp() {
               loading={jobsLoading}
               busy={swipeBusy}
               canUndo={canUndo}
+              onOpenPasteJd={isCompany ? () => setPasteModalOpen(true) : undefined}
               shortcutsEnabled={!pasteModalOpen && !authModalOpen}
               workMode={workMode}
               fresherOnly={fresherOnly}
@@ -908,7 +1016,6 @@ export function RoleSwipeApp() {
               onSwipe={handleSwipe}
               onUndo={handleUndo}
               onReset={handleReset}
-              onOpenPasteJd={() => setPasteModalOpen(true)}
             />
           ) : null}
 
@@ -917,21 +1024,59 @@ export function RoleSwipeApp() {
               savedJobs={savedJobs}
               loading={savedLoading}
               onUpdateSavedJob={handleUpdateSavedJob}
+              onRemoveSavedJob={handleRemoveSavedJob}
               onGoToDiscover={() => handleNavigate("discover")}
+            />
+          ) : null}
+
+          {activeTab === "ats" ? (
+            <AtsCheckerView
+              candidate={candidate}
+              jobs={jobs}
+              savedJobs={savedJobs}
+              onGoToProfile={() => handleNavigate("profile")}
+              onToast={showToast}
             />
           ) : null}
 
           {activeTab === "profile" ? (
             <ProfileView
-              key={`${candidate.id}:${candidate.resumeHash}:${candidate.fullName}`}
+              key={candidate.id}
               candidate={candidate}
               onSave={handleSaveProfile}
+              onCandidateUpdated={handleCandidateUpdated}
+              onToast={showToast}
+              onGoToAts={() => handleNavigate("ats")}
               authEmail={authUser?.email ?? null}
               authBusy={authBusy}
               onOpenAuth={openAuthModal}
               onLogout={() => void handleLogout()}
             />
           ) : null}
+          <footer className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-[#eee5df] pt-5 text-xs text-[#8e867e] sm:flex-row">
+            <p>
+              RoleSwipe · Built by{" "}
+              <span className="font-semibold text-[#3f3935]">Nitish Gupta</span>
+            </p>
+            <div className="flex items-center gap-4">
+              <a
+                href="https://github.com/Nitishh44"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="transition hover:text-[#c84e5d]"
+              >
+                GitHub
+              </a>
+              <a
+                href="https://www.linkedin.com/in/nitish-gupta-062333386"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="transition hover:text-[#c84e5d]"
+              >
+                LinkedIn
+              </a>
+            </div>
+          </footer>
         </main>
       </div>
 

@@ -38,6 +38,8 @@ export class AuthError extends Error {
 export type AuthUserDTO = {
   id: string;
   email: string;
+  role: "CANDIDATE" | "COMPANY";
+  companyName?: string | null;
   createdAt: string;
 };
 
@@ -118,11 +120,15 @@ function mergeUniqueStrings(primary: string[], secondary: string[]): string[] {
 function toAuthUserDTO(user: {
   id: string;
   email: string;
+  role: "CANDIDATE" | "COMPANY";
+  companyProfile?: { companyName: string } | null;
   createdAt: Date;
 }): AuthUserDTO {
   return {
     id: user.id,
     email: user.email,
+    role: user.role,
+    companyName: user.companyProfile?.companyName ?? null,
     createdAt: user.createdAt.toISOString(),
   };
 }
@@ -162,6 +168,8 @@ export async function signupWithEmailPassword(input: {
   email: string;
   password: string;
   fullName?: string;
+  role?: "CANDIDATE" | "COMPANY";
+  companyName?: string;
   demoToken?: string | null;
 }): Promise<AuthResult> {
   const email = normalizeEmail(input.email);
@@ -186,12 +194,16 @@ export async function signupWithEmailPassword(input: {
   }
 
   const providedName = sanitizeFullName(input.fullName);
+  const role = input.role === "COMPANY" ? "COMPANY" : "CANDIDATE";
+  const cleanedCompanyName =
+    sanitizeFullName(input.companyName) ?? providedName ?? "Company";
   const passwordHash = await hashPassword(input.password);
   const sessionToken = generateOpaqueToken();
   const sessionTokenHash = hashAuthToken(sessionToken);
   const now = new Date();
   const expiresAt = new Date(now.getTime() + AUTH_SESSION_TTL_MS);
-  const demoTokenHash = parseOptionalDemoTokenHash(input.demoToken);
+  const demoTokenHash =
+    role === "CANDIDATE" ? parseOptionalDemoTokenHash(input.demoToken) : null;
 
   try {
     const result = await prisma.$transaction(async (tx) => {
@@ -199,74 +211,87 @@ export async function signupWithEmailPassword(input: {
         data: {
           email,
           password: passwordHash,
+          role,
         },
         select: {
           id: true,
           email: true,
+          role: true,
+          companyProfile: { select: { companyName: true } },
           createdAt: true,
         },
       });
 
       let mergedGuestData = false;
-      const demoSession = demoTokenHash
-        ? await tx.demoSession.findUnique({
-            where: { tokenHash: demoTokenHash },
-            include: {
-              candidateProfile: {
-                include: {
-                  swipes: { select: { id: true } },
-                  savedJobs: { select: { id: true } },
-                  matchInsights: { select: { id: true } },
-                },
-              },
-            },
-          })
-        : null;
 
-      const activeDemoSession =
-        demoSession && demoSession.expiresAt.getTime() > now.getTime()
-          ? demoSession
-          : null;
-
-      if (activeDemoSession?.candidateProfile) {
-        const guestCandidate = activeDemoSession.candidateProfile;
-        const guestCreatedJobCount = await tx.jobRole.count({
-          where: { createdByCandidateId: guestCandidate.id },
-        });
-        mergedGuestData = hasMeaningfulCandidateData(
-          guestCandidate,
-          guestCreatedJobCount,
-        );
-
-        const nextName =
-          providedName &&
-          (!guestCandidate.fullName.trim() ||
-            guestCandidate.fullName.trim() === DEFAULT_GUEST_NAME)
-            ? providedName
-            : guestCandidate.fullName;
-
-        // Detach from demoSession before deleting it so onDelete: Cascade does not drop the profile.
-        await tx.candidateProfile.update({
-          where: { id: guestCandidate.id },
+      if (role === "COMPANY") {
+        await tx.companyProfile.create({
           data: {
             userId: user.id,
-            demoSessionId: null,
-            fullName: nextName,
+            companyName: cleanedCompanyName,
           },
         });
       } else {
-        await tx.candidateProfile.create({
-          data: {
-            userId: user.id,
-            fullName: providedName ?? "Candidate",
-          },
-        });
-      }
+        const demoSession = demoTokenHash
+          ? await tx.demoSession.findUnique({
+              where: { tokenHash: demoTokenHash },
+              include: {
+                candidateProfile: {
+                  include: {
+                    swipes: { select: { id: true } },
+                    savedJobs: { select: { id: true } },
+                    matchInsights: { select: { id: true } },
+                  },
+                },
+              },
+            })
+          : null;
 
-      if (activeDemoSession) {
-        await tx.demoSession.deleteMany({
-          where: { id: activeDemoSession.id },
-        });
+        const activeDemoSession =
+          demoSession && demoSession.expiresAt.getTime() > now.getTime()
+            ? demoSession
+            : null;
+
+        if (activeDemoSession?.candidateProfile) {
+          const guestCandidate = activeDemoSession.candidateProfile;
+          const guestCreatedJobCount = await tx.jobRole.count({
+            where: { createdByCandidateId: guestCandidate.id },
+          });
+          mergedGuestData = hasMeaningfulCandidateData(
+            guestCandidate,
+            guestCreatedJobCount,
+          );
+
+          const nextName =
+            providedName &&
+            (!guestCandidate.fullName.trim() ||
+              guestCandidate.fullName.trim() === DEFAULT_GUEST_NAME)
+              ? providedName
+              : guestCandidate.fullName;
+
+          // Detach from demoSession before deleting it so onDelete: Cascade does not drop the profile.
+          await tx.candidateProfile.update({
+            where: { id: guestCandidate.id },
+            data: {
+              userId: user.id,
+              demoSessionId: null,
+              fullName: nextName,
+            },
+          });
+        } else {
+          await tx.candidateProfile.create({
+            data: {
+              userId: user.id,
+              fullName: providedName ?? "Candidate",
+            },
+          });
+        }
+
+        if (activeDemoSession) {
+          await tx.demoSession.deleteMany({
+            where: { id: activeDemoSession.id },
+          });
+        }
       }
 
       await tx.authSession.create({
@@ -277,7 +302,20 @@ export async function signupWithEmailPassword(input: {
         },
       });
 
-      return { user, mergedGuestData };
+      const companyNameForDto =
+        role === "COMPANY"
+          ? cleanedCompanyName
+          : (user.companyProfile?.companyName ?? null);
+
+      return {
+        user: {
+          ...user,
+          companyProfile: companyNameForDto
+            ? { companyName: companyNameForDto }
+            : null,
+        },
+        mergedGuestData,
+      };
     });
 
     return {
@@ -323,6 +361,8 @@ export async function loginWithEmailPassword(input: {
       id: true,
       email: true,
       password: true,
+      role: true,
+      companyProfile: { select: { companyName: true } },
       createdAt: true,
     },
   });
@@ -342,7 +382,10 @@ export async function loginWithEmailPassword(input: {
   const sessionTokenHash = hashAuthToken(sessionToken);
   const now = new Date();
   const expiresAt = new Date(now.getTime() + AUTH_SESSION_TTL_MS);
-  const demoTokenHash = parseOptionalDemoTokenHash(input.demoToken);
+  const demoTokenHash =
+    user.role === "CANDIDATE"
+      ? parseOptionalDemoTokenHash(input.demoToken)
+      : null;
 
   const mergedGuestData = await prisma.$transaction(async (tx) => {
     let didMerge = false;
@@ -559,6 +602,8 @@ export async function findAuthSession(
           id: true,
           email: true,
           createdAt: true,
+          role: true,
+companyProfile: { select: { companyName: true } },
         },
       },
     },

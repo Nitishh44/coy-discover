@@ -4,7 +4,7 @@ import type {
   WorkMode,
 } from "@/lib/roleswipe/types";
 
-export type RoleSwipeTab = "home" | "discover" | "saved" | "profile";
+export type RoleSwipeTab = "home" | "discover" | "saved" | "ats" | "profile";
 
 export const WORK_MODE_LABELS: Record<WorkMode, string> = {
   REMOTE: "Remote",

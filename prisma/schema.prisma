@@ -47,18 +47,36 @@ enum FresherVerdict {
   CHECK_CAREFULLY
   HIDDEN_EXPERIENCE
 }
+enum AccountRole {
+  CANDIDATE
+  COMPANY
+}
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
+  id        String      @id @default(cuid())
+  email     String      @unique
   password  String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  role      AccountRole @default(CANDIDATE)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
 
-  profile          Profile?
-  candidateProfile CandidateProfile?
+  profile             Profile?
+  candidateProfile    CandidateProfile?
+  companyProfile      CompanyProfile?
   authSessions        AuthSession[]
   passwordResetTokens PasswordResetToken[]
+}
+
+model CompanyProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  companyName String
+  website     String   @default("")
+  tagline     String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Profile {
@@ -161,6 +179,15 @@ model CandidateProfile {
   swipes        JobSwipe[]
   savedJobs     SavedJob[]
   matchInsights JobMatchInsight[]
+  resumeScans   ResumeScan[]
+  avatarUrl        String    @default("")
+  avatarStorageKey String    @default("")
+  resumeFileName   String    @default("")
+  resumeFileUrl    String    @default("")
+  resumeStorageKey String    @default("")
+  resumeMimeType   String    @default("")
+  resumeSizeBytes  Int?
+  resumeUploadedAt DateTime?
 
   @@index([skills], type: Gin)
 }
@@ -196,6 +223,7 @@ model JobRole {
   swipes        JobSwipe[]
   savedBy       SavedJob[]
   matchInsights JobMatchInsight[]
+  resumeScans   ResumeScan[]
 
   @@index([isActive, source])
   @@index([workMode, isFresherFriendly])
@@ -287,4 +315,31 @@ model PasswordResetToken {
 
   @@index([userId])
   @@index([expiresAt])
+}
+model ResumeScan {
+  id               String   @id @default(cuid())
+  candidateId      String
+  jobId            String?
+  resumeHash       String
+  targetRole       String   @default("")
+  jdTextHash       String   @default("")
+  overallScore     Int
+  keywordScore     Int      @default(0)
+  structureScore   Int      @default(0)
+  impactScore      Int      @default(0)
+  readabilityScore Int      @default(0)
+  matchedKeywords  String[] @default([])
+  missingKeywords  String[] @default([])
+  detectedSections String[] @default([])
+  missingSections  String[] @default([])
+  suggestions      String[] @default([])
+  engineVersion    String   @default("ats-v1")
+  createdAt        DateTime @default(now())
+
+  candidate CandidateProfile @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  job       JobRole?         @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  @@index([candidateId, createdAt])
+  @@index([jobId])
+  @@index([candidateId, resumeHash])
 }

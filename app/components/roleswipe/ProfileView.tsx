@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Icon } from "@/app/components/Icon";
 import type { CandidateProfileDTO } from "@/lib/roleswipe/types";
+import { ProfileMediaCard } from "./ProfileMediaCard";
 import { parseCommaList } from "./ui-helpers";
 
 export type UpdateProfilePayload = {
@@ -19,6 +20,12 @@ export type UpdateProfilePayload = {
 type ProfileViewProps = {
   candidate: CandidateProfileDTO;
   onSave: (payload: UpdateProfilePayload) => Promise<boolean>;
+  onCandidateUpdated: (
+    candidate: CandidateProfileDTO,
+    refreshScores: boolean,
+  ) => void | Promise<void>;
+  onToast: (message: string, tone?: "success" | "error" | "info") => void;
+  onGoToAts: () => void;
   authEmail?: string | null;
   authBusy?: boolean;
   onOpenAuth?: (mode: "login" | "signup") => void;
@@ -29,14 +36,13 @@ function joinList(items: string[]): string {
   return items.join(", ");
 }
 
-export function ProfileView({
+function ProfileDetailsForm({
   candidate,
   onSave,
-  authEmail,
-  authBusy = false,
-  onOpenAuth,
-  onLogout,
-}: ProfileViewProps) {
+}: {
+  candidate: CandidateProfileDTO;
+  onSave: (payload: UpdateProfilePayload) => Promise<boolean>;
+}) {
   const [fullName, setFullName] = useState(candidate.fullName);
   const [degree, setDegree] = useState(candidate.degree);
   const [graduationYearText, setGraduationYearText] = useState(
@@ -90,7 +96,8 @@ export function ProfileView({
 
     setSaving(true);
     const ok = await onSave({
-      fullName: fullName.trim() || (candidate.isGuest ? "Guest Candidate" : "Candidate"),
+      fullName:
+        fullName.trim() || (candidate.isGuest ? "Guest Candidate" : "Candidate"),
       degree: degree.trim(),
       graduationYear,
       targetRoles: parseCommaList(targetRolesText),
@@ -107,6 +114,233 @@ export function ProfileView({
       setError("Could not save profile changes. Please try again.");
     }
   }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-5 rounded-3xl border border-[#eee5df] bg-white p-5 shadow-[0_12px_30px_rgb(91_72_61_/_4%)] sm:p-6"
+    >
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div>
+          <label
+            htmlFor="rs-fullname"
+            className="mb-1.5 block text-xs font-semibold text-[#4e4640]"
+          >
+            Full name
+          </label>
+          <input
+            id="rs-fullname"
+            type="text"
+            maxLength={80}
+            value={fullName}
+            onChange={(event) => setFullName(event.target.value)}
+            placeholder="Your name for referral pitches"
+            className="w-full rounded-xl border border-[#e7ddd6] bg-[#fbf9f6] px-3 py-2.5 text-sm text-[#292725] placeholder:text-[#9c948d] focus:border-[#df6573] focus:bg-white focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label
+            htmlFor="rs-degree"
+            className="mb-1.5 block text-xs font-semibold text-[#4e4640]"
+          >
+            Degree / branch
+          </label>
+          <input
+            id="rs-degree"
+            type="text"
+            maxLength={80}
+            value={degree}
+            onChange={(event) => setDegree(event.target.value)}
+            placeholder="e.g. BCA (IT), B.Tech CS"
+            className="w-full rounded-xl border border-[#e7ddd6] bg-[#fbf9f6] px-3 py-2.5 text-sm text-[#292725] placeholder:text-[#9c948d] focus:border-[#df6573] focus:bg-white focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label
+            htmlFor="rs-gradyear"
+            className="mb-1.5 block text-xs font-semibold text-[#4e4640]"
+          >
+            Graduation year
+          </label>
+          <input
+            id="rs-gradyear"
+            type="number"
+            min={2015}
+            max={2032}
+            value={graduationYearText}
+            onChange={(event) => setGraduationYearText(event.target.value)}
+            placeholder="e.g. 2027"
+            className="w-full rounded-xl border border-[#e7ddd6] bg-[#fbf9f6] px-3 py-2.5 text-sm text-[#292725] placeholder:text-[#9c948d] focus:border-[#df6573] focus:bg-white focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div>
+          <label
+            htmlFor="rs-roles"
+            className="mb-1.5 block text-xs font-semibold text-[#4e4640]"
+          >
+            Target roles (comma-separated)
+          </label>
+          <input
+            id="rs-roles"
+            type="text"
+            value={targetRolesText}
+            onChange={(event) => setTargetRolesText(event.target.value)}
+            placeholder="Full Stack Developer, Frontend Developer, SDE"
+            className="w-full rounded-xl border border-[#e7ddd6] bg-[#fbf9f6] px-3 py-2.5 text-sm text-[#292725] placeholder:text-[#9c948d] focus:border-[#df6573] focus:bg-white focus:outline-none"
+          />
+          {parsedRoles.length > 0 ? (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {parsedRoles.slice(0, 8).map((role) => (
+                <span
+                  key={role}
+                  className="rounded-full border border-[#ede2db] bg-[#fbf9f6] px-2.5 py-0.5 text-[11px] font-medium text-[#5c534d]"
+                >
+                  {role}
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
+
+        <div>
+          <label
+            htmlFor="rs-cities"
+            className="mb-1.5 block text-xs font-semibold text-[#4e4640]"
+          >
+            Preferred cities (comma-separated)
+          </label>
+          <input
+            id="rs-cities"
+            type="text"
+            value={preferredCitiesText}
+            onChange={(event) => setPreferredCitiesText(event.target.value)}
+            placeholder="Bengaluru, Pune, Hyderabad, Noida"
+            className="w-full rounded-xl border border-[#e7ddd6] bg-[#fbf9f6] px-3 py-2.5 text-sm text-[#292725] placeholder:text-[#9c948d] focus:border-[#df6573] focus:bg-white focus:outline-none"
+          />
+          <label className="mt-2.5 inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#524943]">
+            <input
+              type="checkbox"
+              checked={openToRemote}
+              onChange={(event) => setOpenToRemote(event.target.checked)}
+              className="h-4 w-4 rounded border-[#d8cbc3] accent-[#df6573]"
+            />
+            <span>Prioritize remote and hybrid opportunities</span>
+          </label>
+        </div>
+      </div>
+
+      <div>
+        <label
+          htmlFor="rs-skills"
+          className="mb-1.5 block text-xs font-semibold text-[#4e4640]"
+        >
+          Skills (comma-separated)
+        </label>
+        <textarea
+          id="rs-skills"
+          rows={2}
+          value={skillsText}
+          onChange={(event) => setSkillsText(event.target.value)}
+          placeholder="JavaScript, TypeScript, React, Next.js, Node.js, SQL, Java, DSA"
+          className="w-full rounded-xl border border-[#e7ddd6] bg-[#fbf9f6] px-3 py-2.5 text-sm text-[#292725] placeholder:text-[#9c948d] focus:border-[#df6573] focus:bg-white focus:outline-none"
+        />
+        {parsedSkills.length > 0 ? (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {parsedSkills.slice(0, 20).map((skill) => (
+              <span
+                key={skill}
+                className="rounded-full border border-[#c8e7d6] bg-[#eaf7f0] px-2.5 py-0.5 text-[11px] font-medium text-[#267050]"
+              >
+                {skill}
+              </span>
+            ))}
+            {parsedSkills.length > 20 ? (
+              <span className="px-1.5 py-0.5 text-[11px] text-[#8a827b]">
+                +{parsedSkills.length - 20} more
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      <div>
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <label
+            htmlFor="rs-resume"
+            className="text-xs font-semibold text-[#4e4640]"
+          >
+            Resume summary / raw text
+          </label>
+          <span className="text-[11px] text-[#928981]">
+            {resumeText.length} / 12,000 chars
+          </span>
+        </div>
+        <textarea
+          id="rs-resume"
+          rows={6}
+          maxLength={12000}
+          value={resumeText}
+          onChange={(event) => setResumeText(event.target.value)}
+          placeholder="Paste your plain-text resume bullets, projects, internships, and tech stack. Matching automatically picks up skills mentioned here too."
+          className="w-full rounded-xl border border-[#e7ddd6] bg-[#fbf9f6] p-3 text-sm leading-relaxed text-[#292725] placeholder:text-[#9c948d] focus:border-[#df6573] focus:bg-white focus:outline-none"
+        />
+      </div>
+
+      {error ? (
+        <p
+          role="alert"
+          className="rounded-xl border border-[#f4cbd2] bg-[#fff4f6] px-3.5 py-2.5 text-xs font-medium text-[#b43647]"
+        >
+          {error}
+        </p>
+      ) : null}
+
+      {savedNotice ? (
+        <p
+          role="status"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#c8e7d6] bg-[#eaf7f0] px-3.5 py-2.5 text-xs font-medium text-[#267050]"
+        >
+          <Icon name="check" className="h-3.5 w-3.5" />
+          <span>{savedNotice}</span>
+        </p>
+      ) : null}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#f2eae4] pt-4">
+        <p className="text-xs text-[#8a827b]">
+          Engine: <span className="font-semibold text-[#5a514a]">rule-v1</span> ·
+          Aliases like &ldquo;reactjs&rdquo; and &ldquo;postgres&rdquo; normalize automatically.
+        </p>
+
+        <button
+          type="submit"
+          disabled={saving || !isDirty}
+          className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#df6573] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#c84e5d] disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          <Icon name="check" className="h-4 w-4" />
+          <span>{saving ? "Saving…" : "Save & rescore roles"}</span>
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function ProfileView({
+  candidate,
+  onSave,
+  onCandidateUpdated,
+  onToast,
+  onGoToAts,
+  authEmail,
+  authBusy = false,
+  onOpenAuth,
+  onLogout,
+}: ProfileViewProps) {
+  const formKey = `${candidate.id}:${candidate.resumeHash}:${candidate.fullName}`;
 
   return (
     <div className="space-y-5">
@@ -160,216 +394,18 @@ export function ProfileView({
         </div>
       </div>
 
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-5 rounded-3xl border border-[#eee5df] bg-white p-5 shadow-[0_12px_30px_rgb(91_72_61_/_4%)] sm:p-6"
-      >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div>
-            <label
-              htmlFor="rs-fullname"
-              className="mb-1.5 block text-xs font-semibold text-[#4e4640]"
-            >
-              Full name
-            </label>
-            <input
-              id="rs-fullname"
-              type="text"
-              maxLength={80}
-              value={fullName}
-              onChange={(event) => setFullName(event.target.value)}
-              placeholder="Your name for referral pitches"
-              className="w-full rounded-xl border border-[#e7ddd6] bg-[#fbf9f6] px-3 py-2.5 text-sm text-[#292725] placeholder:text-[#9c948d] focus:border-[#df6573] focus:bg-white focus:outline-none"
-            />
-          </div>
+      <ProfileMediaCard
+        candidate={candidate}
+        onCandidateUpdated={onCandidateUpdated}
+        onToast={onToast}
+        onGoToAts={onGoToAts}
+      />
 
-          <div>
-            <label
-              htmlFor="rs-degree"
-              className="mb-1.5 block text-xs font-semibold text-[#4e4640]"
-            >
-              Degree / branch
-            </label>
-            <input
-              id="rs-degree"
-              type="text"
-              maxLength={80}
-              value={degree}
-              onChange={(event) => setDegree(event.target.value)}
-              placeholder="e.g. BCA (IT), B.Tech CS"
-              className="w-full rounded-xl border border-[#e7ddd6] bg-[#fbf9f6] px-3 py-2.5 text-sm text-[#292725] placeholder:text-[#9c948d] focus:border-[#df6573] focus:bg-white focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="rs-gradyear"
-              className="mb-1.5 block text-xs font-semibold text-[#4e4640]"
-            >
-              Graduation year
-            </label>
-            <input
-              id="rs-gradyear"
-              type="number"
-              min={2015}
-              max={2032}
-              value={graduationYearText}
-              onChange={(event) => setGraduationYearText(event.target.value)}
-              placeholder="e.g. 2027"
-              className="w-full rounded-xl border border-[#e7ddd6] bg-[#fbf9f6] px-3 py-2.5 text-sm text-[#292725] placeholder:text-[#9c948d] focus:border-[#df6573] focus:bg-white focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div>
-            <label
-              htmlFor="rs-roles"
-              className="mb-1.5 block text-xs font-semibold text-[#4e4640]"
-            >
-              Target roles (comma-separated)
-            </label>
-            <input
-              id="rs-roles"
-              type="text"
-              value={targetRolesText}
-              onChange={(event) => setTargetRolesText(event.target.value)}
-              placeholder="Full Stack Developer, Frontend Developer, SDE"
-              className="w-full rounded-xl border border-[#e7ddd6] bg-[#fbf9f6] px-3 py-2.5 text-sm text-[#292725] placeholder:text-[#9c948d] focus:border-[#df6573] focus:bg-white focus:outline-none"
-            />
-            {parsedRoles.length > 0 ? (
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {parsedRoles.slice(0, 8).map((role) => (
-                  <span
-                    key={role}
-                    className="rounded-full border border-[#ede2db] bg-[#fbf9f6] px-2.5 py-0.5 text-[11px] font-medium text-[#5c534d]"
-                  >
-                    {role}
-                  </span>
-                ))}
-              </div>
-            ) : null}
-          </div>
-
-          <div>
-            <label
-              htmlFor="rs-cities"
-              className="mb-1.5 block text-xs font-semibold text-[#4e4640]"
-            >
-              Preferred cities (comma-separated)
-            </label>
-            <input
-              id="rs-cities"
-              type="text"
-              value={preferredCitiesText}
-              onChange={(event) => setPreferredCitiesText(event.target.value)}
-              placeholder="Bengaluru, Pune, Hyderabad, Noida"
-              className="w-full rounded-xl border border-[#e7ddd6] bg-[#fbf9f6] px-3 py-2.5 text-sm text-[#292725] placeholder:text-[#9c948d] focus:border-[#df6573] focus:bg-white focus:outline-none"
-            />
-            <label className="mt-2.5 inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[#524943]">
-              <input
-                type="checkbox"
-                checked={openToRemote}
-                onChange={(event) => setOpenToRemote(event.target.checked)}
-                className="h-4 w-4 rounded border-[#d8cbc3] accent-[#df6573]"
-              />
-              <span>Prioritize remote and hybrid opportunities</span>
-            </label>
-          </div>
-        </div>
-
-        <div>
-          <label
-            htmlFor="rs-skills"
-            className="mb-1.5 block text-xs font-semibold text-[#4e4640]"
-          >
-            Skills (comma-separated)
-          </label>
-          <textarea
-            id="rs-skills"
-            rows={2}
-            value={skillsText}
-            onChange={(event) => setSkillsText(event.target.value)}
-            placeholder="JavaScript, TypeScript, React, Next.js, Node.js, SQL, Java, DSA"
-            className="w-full rounded-xl border border-[#e7ddd6] bg-[#fbf9f6] px-3 py-2.5 text-sm text-[#292725] placeholder:text-[#9c948d] focus:border-[#df6573] focus:bg-white focus:outline-none"
-          />
-          {parsedSkills.length > 0 ? (
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {parsedSkills.slice(0, 20).map((skill) => (
-                <span
-                  key={skill}
-                  className="rounded-full border border-[#c8e7d6] bg-[#eaf7f0] px-2.5 py-0.5 text-[11px] font-medium text-[#267050]"
-                >
-                  {skill}
-                </span>
-              ))}
-              {parsedSkills.length > 20 ? (
-                <span className="px-1.5 py-0.5 text-[11px] text-[#8a827b]">
-                  +{parsedSkills.length - 20} more
-                </span>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-
-        <div>
-          <div className="mb-1.5 flex items-center justify-between gap-2">
-            <label
-              htmlFor="rs-resume"
-              className="text-xs font-semibold text-[#4e4640]"
-            >
-              Resume summary / raw text
-            </label>
-            <span className="text-[11px] text-[#928981]">
-              {resumeText.length} / 12,000 chars
-            </span>
-          </div>
-          <textarea
-            id="rs-resume"
-            rows={6}
-            maxLength={12000}
-            value={resumeText}
-            onChange={(event) => setResumeText(event.target.value)}
-            placeholder="Paste your plain-text resume bullets, projects, internships, and tech stack. Matching automatically picks up skills mentioned here too."
-            className="w-full rounded-xl border border-[#e7ddd6] bg-[#fbf9f6] p-3 text-sm leading-relaxed text-[#292725] placeholder:text-[#9c948d] focus:border-[#df6573] focus:bg-white focus:outline-none"
-          />
-        </div>
-
-        {error ? (
-          <p
-            role="alert"
-            className="rounded-xl border border-[#f4cbd2] bg-[#fff4f6] px-3.5 py-2.5 text-xs font-medium text-[#b43647]"
-          >
-            {error}
-          </p>
-        ) : null}
-
-        {savedNotice ? (
-          <p
-            role="status"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#c8e7d6] bg-[#eaf7f0] px-3.5 py-2.5 text-xs font-medium text-[#267050]"
-          >
-            <Icon name="check" className="h-3.5 w-3.5" />
-            <span>{savedNotice}</span>
-          </p>
-        ) : null}
-
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#f2eae4] pt-4">
-          <p className="text-xs text-[#8a827b]">
-            Engine: <span className="font-semibold text-[#5a514a]">rule-v1</span> ·
-            Aliases like &ldquo;reactjs&rdquo; and &ldquo;postgres&rdquo; normalize automatically.
-          </p>
-
-          <button
-            type="submit"
-            disabled={saving || !isDirty}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#df6573] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#c84e5d] disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            <Icon name="check" className="h-4 w-4" />
-            <span>{saving ? "Saving…" : "Save & rescore roles"}</span>
-          </button>
-        </div>
-      </form>
+      <ProfileDetailsForm
+        key={formKey}
+        candidate={candidate}
+        onSave={onSave}
+      />
     </div>
   );
 }

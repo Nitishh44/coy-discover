@@ -1,6 +1,11 @@
 import { resolveAuthSessionFromRequest } from "@/lib/auth/request";
 import { resolveDemoSessionFromRequest } from "@/lib/db/request-identity";
 import {
+  StorageUnavailableError,
+  StorageValidationError,
+} from "./blob-storage";
+import { ResumeParseError } from "./resume-parser";
+import {
   DatabaseWritesPausedError,
   databaseWritesPausedResponse,
 } from "@/lib/db/write-pause";
@@ -45,6 +50,20 @@ export function handleRoleSwipeError(
         ? 404
         : 400;
     return jsonNoStore({ error: error.message, code: error.code }, status);
+  }
+  if (error instanceof StorageValidationError) {
+    return jsonNoStore({ error: error.message, code: "STORAGE_INVALID" }, 400);
+  }
+
+  if (error instanceof StorageUnavailableError) {
+    return jsonNoStore(
+      { error: error.message, code: "STORAGE_UNAVAILABLE" },
+      503,
+    );
+  }
+
+  if (error instanceof ResumeParseError) {
+    return jsonNoStore({ error: error.message, code: error.code }, 400);
   }
 
   console.error(

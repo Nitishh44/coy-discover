@@ -49,12 +49,18 @@ export async function POST(request: Request): Promise<Response> {
     const password = typeof body.password === "string" ? body.password : "";
     const fullName =
       typeof body.fullName === "string" ? body.fullName : undefined;
-    const demoToken = getDemoSessionTokenFromCookie(request);
+    const role = body.role === "COMPANY" ? "COMPANY" : "CANDIDATE";
+    const companyName =
+      typeof body.companyName === "string" ? body.companyName : undefined;
+    const demoToken =
+      role === "CANDIDATE" ? getDemoSessionTokenFromCookie(request) : null;
 
     const result = await signupWithEmailPassword({
       email,
       password,
       fullName,
+      role,
+      companyName,
       demoToken,
     });
 

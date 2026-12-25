@@ -7,6 +7,7 @@ import {
   resolveCandidateFromRequest,
 } from "@/lib/roleswipe/request-context";
 import { updateSavedJob } from "@/lib/roleswipe/service";
+import { removeSavedJob } from "@/lib/roleswipe/service";
 
 const VALID_SAVED_STATUSES = new Set<string>([
   "SAVED",
@@ -77,5 +78,33 @@ export async function PATCH(
     return jsonNoStore({ savedJob });
   } catch (error) {
     return handleRoleSwipeError("PATCH /api/roleswipe/saved/[jobId]", error);
+  }
+}
+export async function DELETE(
+  request: Request,
+  context: RouteContext,
+): Promise<Response> {
+  const resolved = await resolveCandidateFromRequest(request);
+  if (!resolved.ok) {
+    return resolved.response;
+  }
+
+  const { jobId } = await context.params;
+  const cleanedJobId = jobId.trim();
+  if (!cleanedJobId) {
+    return jsonNoStore({ error: "jobId is required." }, 400);
+  }
+
+  try {
+    const removed = await removeSavedJob(
+      resolved.value.candidate.id,
+      cleanedJobId,
+    );
+    if (!removed) {
+      return jsonNoStore({ error: "Saved job not found." }, 404);
+    }
+    return jsonNoStore({ removed: true, jobId: cleanedJobId });
+  } catch (error) {
+    return handleRoleSwipeError("DELETE /api/roleswipe/saved/[jobId]", error);
   }
 }
