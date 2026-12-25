@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/app/components/Icon";
+import { LandingGate } from "./LandingGate";
 import type {
   CandidateProfileDTO,
   JobCardDTO,
@@ -745,7 +746,7 @@ useEffect(() => {
       setReady(false);
       setBooting(true);
       setBootAttempt((prev) => prev + 1);
-      showToast("Signed out — back in Guest Demo Mode.", "info");
+      showToast("Signed out successfully.", "info");
     } catch (error) {
       showToast(
         error instanceof Error ? error.message : "Could not sign out.",
@@ -772,6 +773,25 @@ useEffect(() => {
           </p>
         </div>
       </div>
+    );
+  }
+  if (!authUser) {
+    return (
+      <>
+        <LandingGate
+          onOpenAuth={(mode) => {
+            setAuthModalMode(mode);
+            setAuthModalOpen(true);
+          }}
+        />
+        {authModalOpen ? (
+          <AuthModal
+            initialMode={authModalMode}
+            onClose={() => setAuthModalOpen(false)}
+            onSuccess={handleAuthSuccess}
+          />
+        ) : null}
+      </>
     );
   }
 
