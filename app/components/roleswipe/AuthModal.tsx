@@ -9,6 +9,8 @@ export type AuthMode = "login" | "signup";
 export type ClientAuthUser = {
   id: string;
   email: string;
+  role: "CANDIDATE" | "COMPANY";
+  companyName?: string | null;
   createdAt: string;
 };
 
@@ -31,6 +33,10 @@ export function AuthModal({
   onSuccess,
 }: AuthModalProps) {
   const [mode, setMode] = useState<AuthMode>(initialMode);
+  const [accountRole, setAccountRole] = useState<"CANDIDATE" | "COMPANY">(
+    "CANDIDATE",
+  );
+  const [companyName, setCompanyName] = useState("");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -85,12 +91,17 @@ export function AuthModal({
     try {
       const endpoint =
         mode === "signup" ? "/api/auth/signup" : "/api/auth/login";
+      const cleanedCompanyName = companyName.trim();
       const payload =
         mode === "signup"
           ? {
               email: cleanedEmail,
               password,
+              role: accountRole,
               ...(cleanedName ? { fullName: cleanedName } : {}),
+              ...(accountRole === "COMPANY" && cleanedCompanyName
+                ? { companyName: cleanedCompanyName }
+                : {}),
             }
           : { email: cleanedEmail, password };
 
@@ -204,24 +215,80 @@ export function AuthModal({
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-3.5" noValidate>
           {mode === "signup" ? (
-            <div>
-              <label
-                htmlFor="auth-fullname"
-                className="mb-1 block text-xs font-semibold text-[#4e4640]"
-              >
-                Full name <span className="font-normal text-[#9a9088]">(optional)</span>
-              </label>
-              <input
-                id="auth-fullname"
-                type="text"
-                autoComplete="name"
-                maxLength={80}
-                value={fullName}
-                onChange={(event) => setFullName(event.target.value)}
-                placeholder="e.g. Nitish Gupta"
-                className="w-full rounded-xl border border-[#e3d7ce] bg-[#fbf9f6] px-3.5 py-2.5 text-sm text-[#292725] outline-none transition placeholder:text-[#a59b93] focus:border-[#df6573] focus:bg-white"
-              />
-            </div>
+            <>
+              <div>
+                <p className="mb-1.5 text-xs font-semibold text-[#4e4640]">
+                  I am joining as
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => setAccountRole("CANDIDATE")}
+                    className={`cursor-pointer rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                      accountRole === "CANDIDATE"
+                        ? "border-[#df6573] bg-[#fff0ed] text-[#c84e5d]"
+                        : "border-[#e3d7ce] bg-[#fbf9f6] text-[#6f665f] hover:border-[#dccbc4]"
+                    }`}
+                  >
+                    Candidate
+                  </button>
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => setAccountRole("COMPANY")}
+                    className={`cursor-pointer rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                      accountRole === "COMPANY"
+                        ? "border-[#df6573] bg-[#fff0ed] text-[#c84e5d]"
+                        : "border-[#e3d7ce] bg-[#fbf9f6] text-[#6f665f] hover:border-[#dccbc4]"
+                    }`}
+                  >
+                    Company / Recruiter
+                  </button>
+                </div>
+              </div>
+
+              {accountRole === "COMPANY" ? (
+                <div>
+                  <label
+                    htmlFor="auth-company-name"
+                    className="mb-1 block text-xs font-semibold text-[#4e4640]"
+                  >
+                    Company name{" "}
+                    <span className="font-normal text-[#9a9088]">(optional)</span>
+                  </label>
+                  <input
+                    id="auth-company-name"
+                    type="text"
+                    maxLength={80}
+                    value={companyName}
+                    onChange={(event) => setCompanyName(event.target.value)}
+                    placeholder="e.g. Acme Labs"
+                    className="w-full rounded-xl border border-[#e3d7ce] bg-[#fbf9f6] px-3.5 py-2.5 text-sm text-[#292725] outline-none transition placeholder:text-[#a59b93] focus:border-[#df6573] focus:bg-white"
+                  />
+                </div>
+              ) : null}
+
+              <div>
+                <label
+                  htmlFor="auth-fullname"
+                  className="mb-1 block text-xs font-semibold text-[#4e4640]"
+                >
+                  Full name{" "}
+                  <span className="font-normal text-[#9a9088]">(optional)</span>
+                </label>
+                <input
+                  id="auth-fullname"
+                  type="text"
+                  autoComplete="name"
+                  maxLength={80}
+                  value={fullName}
+                  onChange={(event) => setFullName(event.target.value)}
+                  placeholder="e.g. Nitish Gupta"
+                  className="w-full rounded-xl border border-[#e3d7ce] bg-[#fbf9f6] px-3.5 py-2.5 text-sm text-[#292725] outline-none transition placeholder:text-[#a59b93] focus:border-[#df6573] focus:bg-white"
+                />
+              </div>
+            </>
           ) : null}
 
           <div>

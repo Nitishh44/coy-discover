@@ -1,3 +1,4 @@
+import { resolveAuthSessionFromRequest } from "@/lib/auth/request";
 import type { WorkMode } from "@/generated/prisma/client";
 import {
   asOptionalString,
@@ -62,6 +63,19 @@ export async function GET(request: Request): Promise<Response> {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  const authSession = await resolveAuthSessionFromRequest(request);
+  if (!authSession) {
+    return jsonNoStore(
+      { error: "Please sign in with a Company account to post jobs." },
+      401,
+    );
+  }
+  if (authSession.user.role !== "COMPANY") {
+    return jsonNoStore(
+      { error: "Only Company / Recruiter accounts can post public jobs." },
+      403,
+    );
+  }
   const resolved = await resolveCandidateFromRequest(request);
   if (!resolved.ok) {
     return resolved.response;

@@ -31,7 +31,7 @@ type DiscoverViewProps = {
   onSwipe: (jobId: string, action: JobSwipeAction, skipReason?: string) => void;
   onUndo: () => void;
   onReset: () => void;
-  onOpenPasteJd: () => void;
+  onOpenPasteJd?: () => void;
 };
 
 const WORK_MODE_OPTIONS: Array<{ value: WorkModeFilter; label: string }> = [
@@ -205,14 +205,16 @@ export function DiscoverView({
               in queue
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onOpenPasteJd}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#292725] px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#3f3a36]"
-          >
-            <Icon name="sparkles" className="h-3.5 w-3.5" />
-            <span>Paste JD</span>
-          </button>
+          {onOpenPasteJd ? (
+            <button
+              type="button"
+              onClick={onOpenPasteJd}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#292725] px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#3f3a36]"
+            >
+              <Icon name="sparkles" className="h-3.5 w-3.5" />
+              <span>Paste JD</span>
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -323,13 +325,15 @@ export function DiscoverView({
                 Reset demo swipes
               </button>
             )}
-            <button
-              type="button"
-              onClick={onOpenPasteJd}
-              className="cursor-pointer rounded-xl border border-[#e7ddd6] bg-white px-4 py-2.5 text-sm font-semibold text-[#3f3935] hover:border-[#df6573] hover:text-[#c84e5d]"
-            >
-              Paste a JD
-            </button>
+            {onOpenPasteJd ? (
+              <button
+                type="button"
+                onClick={onOpenPasteJd}
+                className="cursor-pointer rounded-xl border border-[#e7ddd6] bg-white px-4 py-2.5 text-sm font-semibold text-[#3f3935] hover:border-[#df6573] hover:text-[#c84e5d]"
+              >
+                Paste a JD
+              </button>
+            ) : null}
             {canUndo ? (
               <button
                 type="button"

@@ -16,7 +16,7 @@ type DashboardViewProps = {
   candidate: CandidateProfileDTO;
   stats: RoleSwipeDashboardStats;
   onNavigate: (tab: RoleSwipeTab) => void;
-  onOpenPasteJd: () => void;
+  onOpenPasteJd?: () => void;
 };
 
 export function DashboardView({
@@ -61,14 +61,16 @@ export function DashboardView({
             <Icon name="discover" className="h-4 w-4" />
             <span>Start Swiping</span>
           </button>
-          <button
-            type="button"
-            onClick={onOpenPasteJd}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#e7ddd6] bg-white px-4 py-2.5 text-sm font-semibold text-[#3f3935] transition hover:border-[#df6573] hover:text-[#c84e5d]"
-          >
-            <Icon name="sparkles" className="h-4 w-4" />
-            <span>Paste a JD</span>
-          </button>
+          {onOpenPasteJd ? (
+            <button
+              type="button"
+              onClick={onOpenPasteJd}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#e7ddd6] bg-white px-4 py-2.5 text-sm font-semibold text-[#3f3935] transition hover:border-[#df6573] hover:text-[#c84e5d]"
+            >
+              <Icon name="sparkles" className="h-4 w-4" />
+              <span>Paste a JD</span>
+            </button>
+          ) : null}
         </div>
       </div>
 

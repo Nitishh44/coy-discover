@@ -94,6 +94,7 @@ useEffect(() => {
 
   const [pasteModalOpen, setPasteModalOpen] = useState(false);
   const [authUser, setAuthUser] = useState<ClientAuthUser | null>(null);
+  const isCompany = authUser?.role === "COMPANY";
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalMode, setAuthModalMode] = useState<AuthMode>("login");
   const [authBusy, setAuthBusy] = useState(false);
@@ -860,6 +861,8 @@ useEffect(() => {
             })}
           </nav>
 
+        
+         {isCompany ? (
           <button
             type="button"
             onClick={() => setPasteModalOpen(true)}
@@ -868,6 +871,7 @@ useEffect(() => {
             <Icon name="sparkles" className="h-3.5 w-3.5" />
             <span>Paste a JD</span>
           </button>
+         ) : null}
         </div>
 
         {authUser ? (
@@ -950,6 +954,8 @@ useEffect(() => {
                 Sign in
               </button>
             )}
+
+           {isCompany ? ( 
             <button
               type="button"
               onClick={() => setPasteModalOpen(true)}
@@ -957,6 +963,7 @@ useEffect(() => {
             >
               Paste JD
             </button>
+           ) : null}
           </div>
         </header>
 
@@ -967,7 +974,8 @@ useEffect(() => {
               candidate={candidate}
               stats={stats}
               onNavigate={handleNavigate}
-              onOpenPasteJd={() => setPasteModalOpen(true)}
+              onOpenPasteJd={isCompany ? () => setPasteModalOpen(true) : undefined}
+              
             />
           ) : null}
 
@@ -977,6 +985,7 @@ useEffect(() => {
               loading={jobsLoading}
               busy={swipeBusy}
               canUndo={canUndo}
+              onOpenPasteJd={isCompany ? () => setPasteModalOpen(true) : undefined}
               shortcutsEnabled={!pasteModalOpen && !authModalOpen}
               workMode={workMode}
               fresherOnly={fresherOnly}
@@ -987,7 +996,6 @@ useEffect(() => {
               onSwipe={handleSwipe}
               onUndo={handleUndo}
               onReset={handleReset}
-              onOpenPasteJd={() => setPasteModalOpen(true)}
             />
           ) : null}
 

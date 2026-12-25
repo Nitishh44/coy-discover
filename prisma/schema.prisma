@@ -47,18 +47,36 @@ enum FresherVerdict {
   CHECK_CAREFULLY
   HIDDEN_EXPERIENCE
 }
+enum AccountRole {
+  CANDIDATE
+  COMPANY
+}
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
+  id        String      @id @default(cuid())
+  email     String      @unique
   password  String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  role      AccountRole @default(CANDIDATE)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
 
-  profile          Profile?
-  candidateProfile CandidateProfile?
+  profile             Profile?
+  candidateProfile    CandidateProfile?
+  companyProfile      CompanyProfile?
   authSessions        AuthSession[]
   passwordResetTokens PasswordResetToken[]
+}
+
+model CompanyProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  companyName String
+  website     String   @default("")
+  tagline     String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Profile {
