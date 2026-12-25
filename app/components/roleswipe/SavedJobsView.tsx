@@ -36,6 +36,57 @@ function safeExternalUrl(raw: string): string | null {
   }
   return null;
 }
+const PIPELINE_STEPS: SavedJobStatus[] = [
+  "SAVED",
+  "APPLIED",
+  "INTERVIEW",
+  "OFFER",
+];
+
+function StatusPipelineBar({ status }: { status: SavedJobStatus }) {
+  const isRejected = status === "REJECTED";
+  const activeIndex = isRejected ? -1 : PIPELINE_STEPS.indexOf(status);
+
+  return (
+    <div className="mt-3 flex items-center gap-1.5">
+      {PIPELINE_STEPS.map((step, index) => {
+        const done = !isRejected && activeIndex >= index;
+        const current = !isRejected && activeIndex === index;
+        return (
+          <div key={step} className="flex min-w-0 flex-1 flex-col gap-1">
+            <div
+              className={`h-1.5 w-full rounded-full transition-colors ${
+                isRejected
+                  ? "bg-[#f2dde0]"
+                  : done
+                    ? current
+                      ? "bg-[#df6573]"
+                      : "bg-[#4f9d79]"
+                    : "bg-[#f0e9e3]"
+              }`}
+            />
+            <span
+              className={`truncate text-[10px] font-semibold tracking-wide ${
+                current
+                  ? "text-[#c84e5d]"
+                  : done
+                    ? "text-[#267050]"
+                    : "text-[#9c948d]"
+              }`}
+            >
+              {SAVED_STATUS_META[step].label}
+            </span>
+          </div>
+        );
+      })}
+      {isRejected ? (
+        <span className="shrink-0 rounded-full border border-[#f0cfd3] bg-[#fdf3f4] px-2 py-0.5 text-[10px] font-bold text-[#b43c4a]">
+          Rejected
+        </span>
+      ) : null}
+    </div>
+  );
+}
 
 type SavedJobCardProps = {
   saved: SavedJobDTO;
@@ -183,6 +234,7 @@ function SavedJobCard({ saved, onUpdateSavedJob, onRemoveSavedJob,}: SavedJobCar
      </div>
       </div>
 
+       <StatusPipelineBar status={saved.status} />
       {saved.job.insight.missingSkills.length > 0 ? (
         <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#f3ece6] pt-3">
           <span className="text-[11px] font-semibold text-[#8a827b]">
@@ -232,12 +284,33 @@ function SavedJobCard({ saved, onUpdateSavedJob, onRemoveSavedJob,}: SavedJobCar
             </div>
 
             <div>
-              <label
-                htmlFor={`notes-${saved.jobId}`}
-                className="mb-1.5 block text-xs font-semibold text-[#4e4640]"
-              >
-                Personal notes
-              </label>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label
+                  htmlFor={`notes-${saved.jobId}`}
+                  className="text-xs font-semibold text-[#4e4640]"
+                >
+                  Personal notes
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextDate = new Date();
+                    nextDate.setDate(nextDate.getDate() + 3);
+                    const formatted = nextDate.toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                    });
+                    setNotes((prev) =>
+                      prev.trim()
+                        ? `${prev.trim()}\nFollow-up: ${formatted}`
+                        : `Follow-up: ${formatted}`,
+                    );
+                  }}
+                  className="cursor-pointer text-[11px] font-semibold text-[#2f6497] hover:underline"
+                >
+                  + Follow-up (+3d)
+                </button>
+              </div>
               <textarea
                 id={`notes-${saved.jobId}`}
                 rows={4}

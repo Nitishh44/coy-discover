@@ -14,6 +14,7 @@ import type {
 import { DashboardView } from "./DashboardView";
 import { AtsCheckerView } from "./AtsCheckerView";
 import { DiscoverView, type WorkModeFilter } from "./DiscoverView";
+import { CompanyDashboardView } from "./CompanyDashboardView";
 import { AuthModal, type AuthMode, type ClientAuthUser } from "./AuthModal";
 import { PasteJdModal, type CreatePastedJobPayload } from "./PasteJdModal";
 import { ProfileView, type UpdateProfilePayload } from "./ProfileView";
@@ -94,6 +95,7 @@ useEffect(() => {
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
   const [pasteModalOpen, setPasteModalOpen] = useState(false);
+  const [showCompanyView, setShowCompanyView] = useState(false);
   const [authUser, setAuthUser] = useState<ClientAuthUser | null>(null);
   const isCompany = authUser?.role === "COMPANY";
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -342,6 +344,7 @@ useEffect(() => {
   }
 
   function handleNavigate(tab: RoleSwipeTab) {
+    setShowCompanyView(false);
     setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
