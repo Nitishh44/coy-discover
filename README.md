@@ -256,3 +256,6 @@ lib/
 ## Screenshots
 
 The interface is designed for both desktop and mobile layouts. To capture screenshots, run the app locally and save images in `docs/screenshots/` (for example, `discover-desktop.png` and `discover-mobile.png`).
+---
+
+Built by [Nitish Gupta](https://github.com/Nitishh44) · [LinkedIn](https://www.linkedin.com/in/nitish-gupta-062333386)

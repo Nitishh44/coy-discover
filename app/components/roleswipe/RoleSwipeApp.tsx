@@ -11,6 +11,7 @@ import type {
   SavedJobStatus,
 } from "@/lib/roleswipe/types";
 import { DashboardView } from "./DashboardView";
+import { AtsCheckerView } from "./AtsCheckerView";
 import { DiscoverView, type WorkModeFilter } from "./DiscoverView";
 import { AuthModal, type AuthMode, type ClientAuthUser } from "./AuthModal";
 import { PasteJdModal, type CreatePastedJobPayload } from "./PasteJdModal";
@@ -32,13 +33,14 @@ type SavedJobPatch = {
 type NavItem = {
   id: RoleSwipeTab;
   label: string;
-  icon: "home" | "discover" | "heart" | "users";
+  icon: "home" | "discover" | "heart" | "file" | "users";
 };
 
 const NAV_ITEMS: NavItem[] = [
   { id: "home", label: "Home", icon: "home" },
   { id: "discover", label: "Discover", icon: "discover" },
   { id: "saved", label: "Saved", icon: "heart" },
+  { id: "ats", label: "ATS", icon: "file" },
   { id: "profile", label: "Profile", icon: "users" },
 ];
 
@@ -522,6 +524,41 @@ export function RoleSwipeApp() {
     }
   }
 
+  const handleCandidateUpdated = useCallback(
+    async (nextCandidate: CandidateProfileDTO, refreshScores: boolean) => {
+      setCandidate(nextCandidate);
+      if (!refreshScores) {
+        return;
+      }
+
+      try {
+        const [nextJobs, nextSaved] = await Promise.all([
+          fetchJobsList(workMode, fresherOnly, debouncedSearch),
+          fetchSavedList(),
+          fetchDashboard().then(() => undefined),
+        ]);
+        setJobs(nextJobs);
+        setSavedJobs(nextSaved);
+      } catch (error) {
+        showToast(
+          error instanceof Error
+            ? error.message
+            : "Resume updated, but could not refresh match scores.",
+          "error",
+        );
+      }
+    },
+    [
+      debouncedSearch,
+      fetchDashboard,
+      fetchJobsList,
+      fetchSavedList,
+      fresherOnly,
+      showToast,
+      workMode,
+    ],
+  );
+
   async function handleSaveProfile(
     payload: UpdateProfilePayload,
   ): Promise<boolean> {
@@ -921,17 +958,54 @@ export function RoleSwipeApp() {
             />
           ) : null}
 
+          {activeTab === "ats" ? (
+            <AtsCheckerView
+              candidate={candidate}
+              jobs={jobs}
+              savedJobs={savedJobs}
+              onGoToProfile={() => handleNavigate("profile")}
+              onToast={showToast}
+            />
+          ) : null}
+
           {activeTab === "profile" ? (
             <ProfileView
-              key={`${candidate.id}:${candidate.resumeHash}:${candidate.fullName}`}
+              key={candidate.id}
               candidate={candidate}
               onSave={handleSaveProfile}
+              onCandidateUpdated={handleCandidateUpdated}
+              onToast={showToast}
+              onGoToAts={() => handleNavigate("ats")}
               authEmail={authUser?.email ?? null}
               authBusy={authBusy}
               onOpenAuth={openAuthModal}
               onLogout={() => void handleLogout()}
             />
           ) : null}
+          <footer className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-[#eee5df] pt-5 text-xs text-[#8e867e] sm:flex-row">
+            <p>
+              RoleSwipe · Built by{" "}
+              <span className="font-semibold text-[#3f3935]">Nitish Gupta</span>
+            </p>
+            <div className="flex items-center gap-4">
+              <a
+                href="https://github.com/Nitishh44"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="transition hover:text-[#c84e5d]"
+              >
+                GitHub
+              </a>
+              <a
+                href="https://www.linkedin.com/in/nitish-gupta-062333386"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="transition hover:text-[#c84e5d]"
+              >
+                LinkedIn
+              </a>
+            </div>
+          </footer>
         </main>
       </div>
 

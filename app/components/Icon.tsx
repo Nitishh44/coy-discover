@@ -10,6 +10,9 @@ type IconName =
   | "arrow"
   | "check"
   | "message"
+  | "file"
+  | "upload"
+  | "trash"
   | "users";
 
 type IconProps = SVGProps<SVGSVGElement> & {
@@ -17,6 +20,24 @@ type IconProps = SVGProps<SVGSVGElement> & {
 };
 
 const paths: Record<IconName, React.ReactNode> = {
+  file: (
+    <>
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+      <path d="M14 2v6h6M8 13h8M8 17h5" />
+    </>
+  ),
+  upload: (
+    <>
+      <path d="M12 16V4m0 0-4 4m4-4 4 4" />
+      <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+    </>
+  ),
+  trash: (
+    <>
+      <path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+      <path d="M10 11v6M14 11v6" />
+    </>
+  ),
   home: (
     <>
       <path d="m3 10 9-7 9 7" />

@@ -26,6 +26,12 @@ export type CandidateProfileDTO = {
   resumeText: string;
   resumeHash: string;
   isGuest: boolean;
+  avatarUrl: string;
+  resumeFileName: string;
+  resumeFileUrl: string;
+  resumeMimeType: string;
+  resumeSizeBytes: number | null;
+  resumeUploadedAt: string | null;
 };
 
 export type MatchInsightDTO = {
@@ -86,4 +92,25 @@ export type RoleSwipeDashboardStats = {
   hiddenExpCount: number;
   topMissingSkills: Array<{ skill: string; count: number }>;
   recentSaved: SavedJobDTO[];
+};
+export type ResumeScanDTO = {
+  id: string;
+  jobId: string | null;
+  jobTitle: string | null;
+  jobCompany: string | null;
+  resumeHash: string;
+  targetRole: string;
+  jdTextHash: string;
+  overallScore: number;
+  keywordScore: number;
+  structureScore: number;
+  impactScore: number;
+  readabilityScore: number;
+  matchedKeywords: string[];
+  missingKeywords: string[];
+  detectedSections: string[];
+  missingSections: string[];
+  suggestions: string[];
+  engineVersion: string;
+  createdAt: string;
 };

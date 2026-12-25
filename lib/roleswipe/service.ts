@@ -27,7 +27,7 @@ import type {
   SavedJobDTO,
 } from "./types";
 
-const candidateSelect = {
+export const candidateSelect = {
   id: true,
   userId: true,
   demoSessionId: true,
@@ -40,6 +40,12 @@ const candidateSelect = {
   openToRemote: true,
   resumeText: true,
   resumeHash: true,
+  avatarUrl: true,
+  resumeFileName: true,
+  resumeFileUrl: true,
+  resumeMimeType: true,
+  resumeSizeBytes: true,
+  resumeUploadedAt: true,
 } satisfies Prisma.CandidateProfileSelect;
 
 const jobSelect = {
@@ -90,7 +96,7 @@ function isKnownPrismaError(
   );
 }
 
-function toCandidateDto(record: CandidateRecord): CandidateProfileDTO {
+export function toCandidateDto(record: CandidateRecord): CandidateProfileDTO {
   return {
     id: record.id,
     fullName: record.fullName,
@@ -102,6 +108,14 @@ function toCandidateDto(record: CandidateRecord): CandidateProfileDTO {
     openToRemote: record.openToRemote,
     resumeText: record.resumeText,
     resumeHash: record.resumeHash,
+    avatarUrl: record.avatarUrl,
+    resumeFileName: record.resumeFileName,
+    resumeFileUrl: record.resumeFileUrl,
+    resumeMimeType: record.resumeMimeType,
+    resumeSizeBytes: record.resumeSizeBytes,
+    resumeUploadedAt: record.resumeUploadedAt
+      ? record.resumeUploadedAt.toISOString()
+      : null,
     isGuest: record.userId === null,
   };
 }

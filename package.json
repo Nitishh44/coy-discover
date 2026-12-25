@@ -2,6 +2,7 @@
   "name": "coy-discover",
   "version": "0.1.0",
   "private": true,
+  "author": "Nitish Gupta",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -19,9 +20,11 @@
     "@prisma/client": "7.10.1",
     "@upstash/ratelimit": "^2.2.4",
     "@upstash/redis": "^1.41.1",
+    "@vercel/blob": "^3.0.1",
     "next": "16.4.6",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "unpdf": "^3.1.0"
   },
   "devDependencies": {
     "@prisma/adapter-pg": "7.10.1",
