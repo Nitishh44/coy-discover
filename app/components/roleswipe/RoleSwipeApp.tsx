@@ -78,6 +78,14 @@ export function RoleSwipeApp() {
   const [savedJobs, setSavedJobs] = useState<SavedJobDTO[]>([]);
   const [savedLoading, setSavedLoading] = useState(false);
   const [swipeBusy, setSwipeBusy] = useState(false);
+  const jobsRef = useRef<JobCardDTO[]>([]);
+const pendingSwipeChainRef = useRef<Promise<void>>(Promise.resolve());
+const activeSwipesRef = useRef(0);
+const needsSavedRefreshRef = useRef(false);
+
+useEffect(() => {
+  jobsRef.current = jobs;
+}, [jobs]);
 
   const [workMode, setWorkMode] = useState<WorkModeFilter>("ALL");
   const [fresherOnly, setFresherOnly] = useState(false);
@@ -348,18 +356,31 @@ export function RoleSwipeApp() {
     setFresherOnly(next);
   }
 
-  const handleSwipe = useCallback(
-    (jobId: string, action: JobSwipeAction, skipReason?: string) => {
-      if (swipeBusy) return;
+ const handleSwipe = useCallback(
+  (jobId: string, action: JobSwipeAction, skipReason?: string) => {
+    const currentJobs = jobsRef.current;
+    const targetIndex = currentJobs.findIndex((item) => item.id === jobId);
+    if (targetIndex === -1) return;
+    const targetJob = currentJobs[targetIndex];
 
-      const targetIndex = jobs.findIndex((item) => item.id === jobId);
-      if (targetIndex === -1) return;
-      const targetJob = jobs[targetIndex];
+    const nextJobs = currentJobs.filter((item) => item.id !== jobId);
+    jobsRef.current = nextJobs;
+    setJobs(nextJobs);
 
-      setSwipeBusy(true);
-      setJobs((prev) => prev.filter((item) => item.id !== jobId));
+    showToast(
+      action === "SAVE"
+        ? `Saved ${targetJob.title}`
+        : skipReason
+          ? `Skipped (${skipReason})`
+          : `Skipped ${targetJob.title}`,
+      action === "SAVE" ? "success" : "info",
+    );
 
-      void (async () => {
+    activeSwipesRef.current += 1;
+
+    pendingSwipeChainRef.current = pendingSwipeChainRef.current
+      .catch(() => undefined)
+      .then(async () => {
         try {
           const response = await fetch("/api/roleswipe/swipe", {
             method: "POST",
@@ -374,24 +395,18 @@ export function RoleSwipeApp() {
             );
           }
 
-          showToast(
-            action === "SAVE"
-              ? `Saved ${targetJob.title}`
-              : skipReason
-                ? `Skipped (${skipReason})`
-                : `Skipped ${targetJob.title}`,
-            action === "SAVE" ? "success" : "info",
-          );
-
-          await Promise.all([
-            fetchDashboard().catch(() => undefined),
-            action === "SAVE" ? refreshSaved() : Promise.resolve(),
-          ]);
+          if (action === "SAVE") {
+            needsSavedRefreshRef.current = true;
+          }
         } catch (error) {
           setJobs((prev) => {
             if (prev.some((item) => item.id === targetJob.id)) return prev;
             const restored = [...prev];
-            restored.splice(Math.min(targetIndex, restored.length), 0, targetJob);
+            restored.splice(
+              Math.min(targetIndex, restored.length),
+              0,
+              targetJob,
+            );
             return restored;
           });
           showToast(
@@ -399,12 +414,22 @@ export function RoleSwipeApp() {
             "error",
           );
         } finally {
-          setSwipeBusy(false);
+          activeSwipesRef.current -= 1;
+          if (activeSwipesRef.current === 0) {
+            const shouldRefreshSaved = needsSavedRefreshRef.current;
+            needsSavedRefreshRef.current = false;
+            void Promise.all([
+              fetchDashboard().catch(() => undefined),
+              shouldRefreshSaved
+                ? Promise.resolve(refreshSaved()).catch(() => undefined)
+                : Promise.resolve(),
+            ]);
+          }
         }
-      })();
-    },
-    [fetchDashboard, jobs, refreshSaved, showToast, swipeBusy],
-  );
+      });
+  },
+  [fetchDashboard, refreshSaved, showToast],
+);
 
   const handleUndo = useCallback(() => {
     if (swipeBusy) return;
@@ -412,6 +437,7 @@ export function RoleSwipeApp() {
 
     void (async () => {
       try {
+        await pendingSwipeChainRef.current.catch(() => undefined);
         const response = await fetch("/api/roleswipe/swipe", {
           method: "DELETE",
           credentials: "same-origin",
@@ -449,6 +475,7 @@ export function RoleSwipeApp() {
 
     void (async () => {
       try {
+        await pendingSwipeChainRef.current.catch(() => undefined);
         const response = await fetch("/api/roleswipe/reset", {
           method: "POST",
           credentials: "same-origin",
@@ -520,6 +547,21 @@ export function RoleSwipeApp() {
         error instanceof Error ? error.message : "Could not save changes.",
         "error",
       );
+      return false;
+    }
+  }
+  async function handleRemoveSavedJob(jobId: string): Promise<boolean> {
+    try {
+      const response = await fetch(
+        `/api/roleswipe/saved/${encodeURIComponent(jobId)}`,
+        { method: "DELETE" },
+      );
+      if (!response.ok) {
+        return false;
+      }
+      setSavedJobs((prev) => prev.filter((item) => item.jobId !== jobId));
+      return true;
+    } catch {
       return false;
     }
   }
@@ -954,6 +996,7 @@ export function RoleSwipeApp() {
               savedJobs={savedJobs}
               loading={savedLoading}
               onUpdateSavedJob={handleUpdateSavedJob}
+              onRemoveSavedJob={handleRemoveSavedJob}
               onGoToDiscover={() => handleNavigate("discover")}
             />
           ) : null}

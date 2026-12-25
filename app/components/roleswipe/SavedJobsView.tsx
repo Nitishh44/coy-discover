@@ -24,6 +24,7 @@ type SavedJobsViewProps = {
   savedJobs: SavedJobDTO[];
   loading: boolean;
   onUpdateSavedJob: (jobId: string, patch: SavedJobPatch) => Promise<boolean>;
+  onRemoveSavedJob: (jobId: string) => Promise<boolean>;
   onGoToDiscover: () => void;
 };
 
@@ -39,15 +40,18 @@ function safeExternalUrl(raw: string): string | null {
 type SavedJobCardProps = {
   saved: SavedJobDTO;
   onUpdateSavedJob: (jobId: string, patch: SavedJobPatch) => Promise<boolean>;
+  onRemoveSavedJob: (jobId: string) => Promise<boolean>;
 };
 
-function SavedJobCard({ saved, onUpdateSavedJob }: SavedJobCardProps) {
+function SavedJobCard({ saved, onUpdateSavedJob, onRemoveSavedJob,}: SavedJobCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [statusBusy, setStatusBusy] = useState(false);
   const [saveBusy, setSaveBusy] = useState(false);
+  const [removeBusy, setRemoveBusy] = useState(false);
   const [notes, setNotes] = useState(saved.notes);
   const [outreachDraft, setOutreachDraft] = useState(saved.outreachDraft);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   const scoreTone = getScoreTone(saved.job.insight.matchScore);
@@ -55,6 +59,17 @@ function SavedJobCard({ saved, onUpdateSavedJob }: SavedJobCardProps) {
   const verdictMeta = FRESHER_VERDICT_META[saved.job.insight.fresherVerdict];
   const applyHref = safeExternalUrl(saved.job.applyUrl);
   const isDirty = notes !== saved.notes || outreachDraft !== saved.outreachDraft;
+
+  async function handleRemove() {
+    setRemoveBusy(true);
+    setFeedback(null);
+    setRemoveError(null);
+    const ok = await onRemoveSavedJob(saved.jobId);
+    setRemoveBusy(false);
+    if (!ok) {
+      setRemoveError("Could not unsave job. Try again.");
+    }
+  }
 
   async function handleStatusChange(nextStatus: SavedJobStatus) {
     if (nextStatus === saved.status) return;
@@ -128,34 +143,44 @@ function SavedJobCard({ saved, onUpdateSavedJob }: SavedJobCardProps) {
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-col sm:items-end">
-          <label className="sr-only" htmlFor={`status-${saved.jobId}`}>
-            Application status for {saved.job.title}
-          </label>
-          <select
-            id={`status-${saved.jobId}`}
-            value={saved.status}
-            disabled={statusBusy}
-            onChange={(event) =>
-              handleStatusChange(event.target.value as SavedJobStatus)
-            }
-            className="cursor-pointer rounded-xl border border-[#e7ddd6] bg-[#fbf9f6] px-3 py-2 text-xs font-semibold text-[#3f3935] focus:border-[#df6573] focus:bg-white focus:outline-none disabled:opacity-60"
-          >
-            {SAVED_STATUS_ORDER.map((statusOption) => (
-              <option key={statusOption} value={statusOption}>
-                {SAVED_STATUS_META[statusOption].label}
-              </option>
-            ))}
-          </select>
+       <label className="sr-only" htmlFor={`status-${saved.jobId}`}>
+         Application status for {saved.job.title}
+       </label>
+       <select
+         id={`status-${saved.jobId}`}
+         value={saved.status}
+         disabled={statusBusy || removeBusy}
+         onChange={(event) =>
+           handleStatusChange(event.target.value as SavedJobStatus)
+         }
+         className="cursor-pointer rounded-xl border border-[#e7ddd6] bg-[#fbf9f6] px-3 py-2 text-xs font-semibold text-[#3f3935] focus:border-[#df6573] focus:bg-white focus:outline-none disabled:opacity-60"
+       >
+         {SAVED_STATUS_ORDER.map((statusOption) => (
+           <option key={statusOption} value={statusOption}>
+             {SAVED_STATUS_META[statusOption].label}
+           </option>
+         ))}
+       </select>
 
-          <button
-            type="button"
-            onClick={() => setExpanded((prev) => !prev)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#e7ddd6] bg-white px-3 py-2 text-xs font-semibold text-[#c84e5d] transition hover:border-[#df6573] hover:bg-[#fff6f4]"
-          >
-            <Icon name="message" className="h-3.5 w-3.5" />
-            <span>{expanded ? "Hide workspace" : "Pitch & notes"}</span>
-          </button>
-        </div>
+       <div className="flex flex-wrap items-center gap-2">
+         <button
+           type="button"
+           onClick={() => setExpanded((prev) => !prev)}
+           className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#e7ddd6] bg-white px-3 py-2 text-xs font-semibold text-[#c84e5d] transition hover:border-[#df6573] hover:bg-[#fff6f4]"
+         >
+           <Icon name="message" className="h-3.5 w-3.5" />
+           <span>{expanded ? "Hide workspace" : "Pitch & notes"}</span>
+         </button>
+         <button
+           type="button"
+           disabled={removeBusy || statusBusy || saveBusy}
+           onClick={handleRemove}
+           className="cursor-pointer rounded-xl border border-[#f0cfd3] bg-[#fdf3f4] px-3 py-2 text-xs font-semibold text-[#b43c4a] transition hover:bg-[#fae4e7] disabled:cursor-not-allowed disabled:opacity-45"
+         >
+           {removeBusy ? "Removing…" : "Unsave"}
+         </button>
+       </div>
+     </div>
       </div>
 
       {saved.job.insight.missingSkills.length > 0 ? (
@@ -225,39 +250,43 @@ function SavedJobCard({ saved, onUpdateSavedJob }: SavedJobCardProps) {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                disabled={saveBusy || !isDirty}
-                onClick={handleSaveDetails}
-                className="cursor-pointer rounded-xl bg-[#292725] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#3f3a36] disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                {saveBusy ? "Saving…" : "Save changes"}
-              </button>
-              {feedback ? (
-                <span className="text-xs font-medium text-[#267050]">
-                  {feedback}
-                </span>
-              ) : null}
-            </div>
+         <div className="flex flex-wrap items-center gap-3">
+           <button
+             type="button"
+             disabled={saveBusy || removeBusy || !isDirty}
+             onClick={handleSaveDetails}
+             className="cursor-pointer rounded-xl bg-[#292725] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#3f3a36] disabled:cursor-not-allowed disabled:opacity-45"
+           >
+             {saveBusy ? "Saving…" : "Save changes"}
+           </button>
+           {feedback ? (
+             <span className="text-xs font-medium text-[#267050]">
+               {feedback}
+             </span>
+           ) : null}
+         </div>
 
-            {applyHref ? (
-              <a
-                href={applyHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#2f6497] hover:underline"
-              >
-                <span>Open apply link</span>
-                <Icon name="arrow" className="h-3.5 w-3.5" />
-              </a>
-            ) : null}
-          </div>
-        </div>
-      ) : feedback ? (
-        <p className="mt-2 text-xs font-medium text-[#267050]">{feedback}</p>
-      ) : null}
-    </article>
+         {applyHref ? (
+           <a
+             href={applyHref}
+             target="_blank"
+             rel="noopener noreferrer"
+             className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-[#2f6497] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#244e77] active:scale-[0.98] sm:w-auto"
+           >
+             <span>Apply on Company Site</span>
+             <Icon name="arrow" className="h-4 w-4" />
+           </a>
+         ) : null}
+       </div>
+     </div>
+   ) : feedback ? (
+     <p className="mt-2 text-xs font-medium text-[#267050]">{feedback}</p>
+   ) : null}
+
+   {removeError ? (
+     <p className="mt-2 text-xs font-medium text-[#b43c4a]">{removeError}</p>
+   ) : null}
+ </article>
   );
 }
 
@@ -266,6 +295,7 @@ export function SavedJobsView({
   loading,
   onUpdateSavedJob,
   onGoToDiscover,
+  onRemoveSavedJob,
 }: SavedJobsViewProps) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
 
@@ -384,6 +414,7 @@ export function SavedJobsView({
               key={saved.id}
               saved={saved}
               onUpdateSavedJob={onUpdateSavedJob}
+              onRemoveSavedJob={onRemoveSavedJob}
             />
           ))}
         </div>

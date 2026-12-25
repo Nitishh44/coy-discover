@@ -309,7 +309,7 @@ async function getCandidateRecordOrThrow(
 }
 
 export async function seedCuratedJobs(): Promise<void> {
-  if (isDatabaseWritesPaused()) {
+  if (process.env.SEED_SAMPLE_JOBS !== "true" || isDatabaseWritesPaused()) {
     return;
   }
 
@@ -785,6 +785,25 @@ export async function updateSavedJob(
     updatedAt: updated.updatedAt.toISOString(),
     job: toJobCardDto(updated.job, insight),
   };
+}
+
+export async function removeSavedJob(
+  candidateId: string,
+  jobId: string,
+): Promise<boolean> {
+  const cleanedJobId = jobId.trim();
+  if (!cleanedJobId) {
+    return false;
+  }
+
+  const deleted = await prisma.savedJob.deleteMany({
+    where: {
+      candidateId,
+      jobId: cleanedJobId,
+    },
+  });
+
+  return deleted.count > 0;
 }
 
 export type CreatePastedJobInput = {

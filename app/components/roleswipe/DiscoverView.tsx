@@ -182,7 +182,7 @@ export function DiscoverView({
   const dragSkipVisible = dragX < -42;
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5 overflow-x-clip">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[11px] font-semibold tracking-[0.16em] text-[#b47b76] uppercase">
@@ -345,8 +345,8 @@ export function DiscoverView({
       ) : (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           {/* Card Deck + Controls */}
-          <div className="space-y-4 lg:col-span-7">
-            <div className="relative">
+          <div className="min-w-0 space-y-4 lg:col-span-7">
+            <div className="relative min-w-0 pb-2">
               {nextJob ? (
                 <div
                   aria-hidden="true"
@@ -405,6 +405,11 @@ export function DiscoverView({
                         {currentJob.source === "USER_PASTED" ? (
                           <span className="rounded-full border border-[#dfd8f3] bg-[#f4f1fc] px-2.5 py-1 text-[11px] font-semibold text-[#5a469b]">
                             Pasted JD
+                          </span>
+                        ) : currentJob.source === "ATS_SYNC" ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#cfe7db] bg-[#eef8f3] px-2.5 py-1 text-[11px] font-semibold text-[#267050]">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[#267050]" />
+                            Live
                           </span>
                         ) : null}
                       </div>
@@ -502,7 +507,7 @@ export function DiscoverView({
                       >
                         {currentJob.description}
                       </p>
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
                         <button
                           type="button"
                           onClick={() =>
@@ -520,10 +525,12 @@ export function DiscoverView({
                             href={applyHref}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-[#2f6497] hover:underline"
+                            onPointerDown={(event) => event.stopPropagation()}
+                            onPointerUp={(event) => event.stopPropagation()}
+                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#2f6497] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#244e77] active:scale-[0.98] sm:w-auto"
                           >
-                            <span>Open apply link</span>
-                            <Icon name="arrow" className="h-3.5 w-3.5" />
+                            <span>Apply on Company Site</span>
+                            <Icon name="arrow" className="h-4 w-4" />
                           </a>
                         ) : null}
                       </div>
@@ -534,7 +541,7 @@ export function DiscoverView({
             </div>
 
             {/* Action buttons */}
-            <div className="flex items-center justify-center gap-4 pt-2">
+            <div className="flex items-center justify-center gap-3.5 pt-2 sm:gap-4">
               <button
                 type="button"
                 disabled={busy}
@@ -567,7 +574,7 @@ export function DiscoverView({
             </div>
 
             {/* Skip reasons */}
-            <div className="flex flex-wrap items-center justify-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2 px-1">
               <span className="text-[11px] font-medium text-[#968d85]">
                 Quick skip:
               </span>
@@ -584,13 +591,13 @@ export function DiscoverView({
               ))}
             </div>
 
-            <p className="text-center text-[11px] text-[#9b938c]">
-              Keyboard: Left arrow to skip · Right arrow to save
-            </p>
+            <p className="hidden text-center text-[11px] text-[#9b938c] sm:block">
+          Keyboard: Left arrow to skip · Right arrow to save
+        </p>
           </div>
 
           {/* Right Panel: AI Match Insights */}
-          <aside className="space-y-4 lg:col-span-5">
+          <aside className="min-w-0 space-y-4 lg:col-span-5">
             {(() => {
               const scoreTone = getScoreTone(currentJob.insight.matchScore);
               const verdictMeta =
