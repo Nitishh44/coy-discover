@@ -7,7 +7,6 @@ export const dynamic = "force-dynamic";
 function isAuthorizedCron(request: Request): boolean {
   const secret = process.env.CRON_SECRET;
   if (!secret) {
-    // Allow local dev testing when CRON_SECRET is not set
     return process.env.NODE_ENV !== "production";
   }
   const authHeader = request.headers.get("authorization");
@@ -21,7 +20,8 @@ async function sendResendEmail(params: {
 }): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
   const apiKey = process.env.RESEND_API_KEY;
   const from =
-    process.env.ALERT_EMAIL_FROM || "RoleSwipe <alerts@onboarding.resend.dev>";
+    process.env.ALERT_EMAIL_FROM ||
+    "RoleSwipe by Nitish Gupta <alerts@onboarding.resend.dev>";
 
   if (!apiKey) {
     return { ok: true, skipped: true };
@@ -57,7 +57,6 @@ export async function GET(request: Request) {
   try {
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
-    // Recent active fresher-friendly jobs from last 24h
     const recentJobs = await prisma.jobRole.findMany({
       where: {
         isActive: true,
@@ -125,6 +124,10 @@ export async function GET(request: Request) {
           <ul style="padding-left:18px;line-height:1.5;">${listHtml}</ul>
           <p style="font-size:12px;color:#8a827b;margin-top:20px;">
             Open RoleSwipe to swipe, check your ATS match score, and generate an outreach draft.
+          </p>
+          <hr style="border:none;border-top:1px solid #eee5df;margin:18px 0;" />
+          <p style="font-size:12px;color:#8a827b;margin:0;">
+            Sent by <strong>RoleSwipe</strong> · Built by <strong>Nitish Gupta</strong>
           </p>
         </div>
       `;

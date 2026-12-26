@@ -91,7 +91,7 @@ export async function checkAuthSignupLimit(
 ): Promise<RateLimitDecision> {
   const identifier = hashIdentifier("ip", clientIp);
   const hourly = await consume(
-    getLimiter("auth-signup-hour", 10, "1 h"),
+    getLimiter("auth-signup-hour", 50, "1 h"),
     identifier,
   );
   if (!hourly.allowed) {
