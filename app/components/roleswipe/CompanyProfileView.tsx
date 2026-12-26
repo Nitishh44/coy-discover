@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 interface CompanyProfileViewProps {
   email: string;
@@ -12,18 +12,93 @@ export function CompanyProfileView({
   onSignOut,
 }: CompanyProfileViewProps) {
   const [companyName, setCompanyName] = useState("");
-  const [recruiterName, setRecruiterName] = useState("");
   const [website, setWebsite] = useState("");
-  const [location, setLocation] = useState("");
-  const [industry, setIndustry] = useState("");
-  const [companySize, setCompanySize] = useState("11-50");
-  const [about, setAbout] = useState("");
+  const [tagline, setTagline] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
 
-  function handleSave(e: React.FormEvent) {
+  useEffect(() => {
+    let active = true;
+
+    async function loadProfile() {
+      setIsLoading(true);
+      setErrorMsg("");
+      try {
+        const res = await fetch("/api/roleswipe/company/profile", {
+          cache: "no-store",
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to load company profile.");
+        }
+        if (active && data.profile) {
+          setCompanyName(data.profile.companyName ?? "");
+          setWebsite(data.profile.website ?? "");
+          setTagline(data.profile.tagline ?? "");
+        }
+      } catch (err) {
+        if (active) {
+          setErrorMsg(
+            err instanceof Error
+              ? err.message
+              : "Could not load company profile.",
+          );
+        }
+      } finally {
+        if (active) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    loadProfile();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleSave(e: React.FormEvent) {
     e.preventDefault();
-    setSavedMsg("Company profile saved locally. API connect karne ke liye ready hai!");
-    setTimeout(() => setSavedMsg(""), 3000);
+    setSavedMsg("");
+    setErrorMsg("");
+
+    if (!companyName.trim()) {
+      setErrorMsg("Company name is required.");
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const res = await fetch("/api/roleswipe/company/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyName: companyName.trim(),
+          website: website.trim(),
+          tagline: tagline.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to save company profile.");
+      }
+
+      if (data.profile) {
+        setCompanyName(data.profile.companyName ?? "");
+        setWebsite(data.profile.website ?? "");
+        setTagline(data.profile.tagline ?? "");
+      }
+      setSavedMsg("Company profile saved to database!");
+      setTimeout(() => setSavedMsg(""), 3000);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Could not save company profile.",
+      );
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   return (
@@ -59,115 +134,77 @@ export function CompanyProfileView({
         onSubmit={handleSave}
         className="space-y-5 rounded-2xl border border-[#eee5df] bg-white p-6"
       >
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-[#7f7872]">
-              Company name
-            </label>
-            <input
-              type="text"
-              value={companyName}
-              onChange={(e) => setCompanyName(e.target.value)}
-              placeholder="e.g. RoleSwipe Labs"
-              className="w-full rounded-xl border border-[#e5dcd5] px-3.5 py-2.5 text-sm outline-none focus:border-[#b47b76]"
-            />
-          </div>
+        {isLoading ? (
+          <p className="text-sm text-[#7f7872]">Loading company profile...</p>
+        ) : (
+          <>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[#7f7872]">
+                  Company name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={companyName}
+                  onChange={(e) => setCompanyName(e.target.value)}
+                  placeholder="e.g. RoleSwipe Labs"
+                  className="w-full rounded-xl border border-[#e5dcd5] px-3.5 py-2.5 text-sm outline-none focus:border-[#b47b76]"
+                />
+              </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-medium text-[#7f7872]">
-              Recruiter / hiring manager name
-            </label>
-            <input
-              type="text"
-              value={recruiterName}
-              onChange={(e) => setRecruiterName(e.target.value)}
-              placeholder="e.g. Nitish Gupta"
-              className="w-full rounded-xl border border-[#e5dcd5] px-3.5 py-2.5 text-sm outline-none focus:border-[#b47b76]"
-            />
-          </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-[#7f7872]">
+                  Company website
+                </label>
+                <input
+                  type="text"
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
+                  placeholder="https://yourcompany.com"
+                  className="w-full rounded-xl border border-[#e5dcd5] px-3.5 py-2.5 text-sm outline-none focus:border-[#b47b76]"
+                />
+              </div>
+            </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-medium text-[#7f7872]">
-              Company website
-            </label>
-            <input
-              type="url"
-              value={website}
-              onChange={(e) => setWebsite(e.target.value)}
-              placeholder="https://yourcompany.com"
-              className="w-full rounded-xl border border-[#e5dcd5] px-3.5 py-2.5 text-sm outline-none focus:border-[#b47b76]"
-            />
-          </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-[#7f7872]">
+                Tagline / about company
+              </label>
+              <textarea
+                rows={4}
+                maxLength={240}
+                value={tagline}
+                onChange={(e) => setTagline(e.target.value)}
+                placeholder="Briefly describe what your company builds and the team culture..."
+                className="w-full rounded-xl border border-[#e5dcd5] px-3.5 py-2.5 text-sm outline-none focus:border-[#b47b76]"
+              />
+              <p className="mt-1 text-right text-[11px] text-[#7f7872]">
+                {tagline.length}/240
+              </p>
+            </div>
 
-          <div>
-            <label className="mb-1 block text-xs font-medium text-[#7f7872]">
-              HQ city
-            </label>
-            <input
-              type="text"
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              placeholder="e.g. Bengaluru, Pune"
-              className="w-full rounded-xl border border-[#e5dcd5] px-3.5 py-2.5 text-sm outline-none focus:border-[#b47b76]"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-medium text-[#7f7872]">
-              Industry
-            </label>
-            <input
-              type="text"
-              value={industry}
-              onChange={(e) => setIndustry(e.target.value)}
-              placeholder="e.g. SaaS, FinTech, EdTech"
-              className="w-full rounded-xl border border-[#e5dcd5] px-3.5 py-2.5 text-sm outline-none focus:border-[#b47b76]"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-medium text-[#7f7872]">
-              Company size
-            </label>
-            <select
-              value={companySize}
-              onChange={(e) => setCompanySize(e.target.value)}
-              className="w-full rounded-xl border border-[#e5dcd5] bg-white px-3.5 py-2.5 text-sm outline-none focus:border-[#b47b76]"
-            >
-              <option value="1-10">1-10 employees</option>
-              <option value="11-50">11-50 employees</option>
-              <option value="51-200">51-200 employees</option>
-              <option value="200+">200+ employees</option>
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <label className="mb-1 block text-xs font-medium text-[#7f7872]">
-            About company
-          </label>
-          <textarea
-            rows={4}
-            value={about}
-            onChange={(e) => setAbout(e.target.value)}
-            placeholder="Briefly describe what your company builds and the team culture..."
-            className="w-full rounded-xl border border-[#e5dcd5] px-3.5 py-2.5 text-sm outline-none focus:border-[#b47b76]"
-          />
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            type="submit"
-            className="rounded-xl bg-[#292725] px-5 py-2.5 text-sm font-medium text-white hover:opacity-90"
-          >
-            Save company profile
-          </button>
-          {savedMsg && (
-            <span className="text-xs font-medium text-emerald-700">
-              {savedMsg}
-            </span>
-          )}
-        </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="submit"
+                disabled={isSaving}
+                className="rounded-xl bg-[#292725] px-5 py-2.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+              >
+                {isSaving ? "Saving..." : "Save company profile"}
+              </button>
+              {savedMsg && (
+                <span className="text-xs font-medium text-emerald-700">
+                  {savedMsg}
+                </span>
+              )}
+              {errorMsg && (
+                <span className="text-xs font-medium text-red-600">
+                  {errorMsg}
+                </span>
+              )}
+            </div>
+          </>
+        )}
       </form>
     </div>
   );
