@@ -1,8 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { jsonNoStore } from "@/lib/roleswipe/request-context";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
 
 function isAuthorizedCron(request: Request): boolean {
   const secret = process.env.CRON_SECRET;
