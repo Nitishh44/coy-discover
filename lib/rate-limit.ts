@@ -91,7 +91,7 @@ export async function checkAuthSignupLimit(
 ): Promise<RateLimitDecision> {
   const identifier = hashIdentifier("ip", clientIp);
   const hourly = await consume(
-    getLimiter("auth-signup-hour", 10, "1 h"),
+    getLimiter("auth-signup-hour", 50, "1 h"),
     identifier,
   );
   if (!hourly.allowed) {
@@ -150,4 +150,10 @@ export async function checkPasswordResetConfirmLimit(
 ): Promise<RateLimitDecision> {
   const identifier = hashIdentifier("ip", clientIp);
   return consume(getLimiter("auth-reset-confirm-15m", 10, "15 m"), identifier);
+}
+export async function checkCompanyJobsLimit(
+  userId: string,
+): Promise<RateLimitDecision> {
+  const identifier = hashIdentifier("company", userId);
+  return consume(getLimiter("company-jobs-minute", 30, "1 m"), identifier);
 }

@@ -85,15 +85,11 @@ export function DiscoverView({
   const copiedPitch = currentJob !== null && copiedJobId === currentJob.id;
 
   useEffect(() => {
-    if (!shortcutsEnabled || !currentJob || busy || loading) {
+    if (!shortcutsEnabled || loading) {
       return;
     }
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.ctrlKey || event.metaKey || event.altKey) {
-        return;
-      }
-
       const target = event.target as HTMLElement | null;
       if (
         target &&
@@ -105,18 +101,38 @@ export function DiscoverView({
         return;
       }
 
+      const key = event.key.toLowerCase();
+
+      // Undo: Z or Ctrl+Z / Cmd+Z
+      if (key === "z" && !event.altKey) {
+        if (canUndo && !busy) {
+          event.preventDefault();
+          onUndo();
+        }
+        return;
+      }
+
+      if (event.ctrlKey || event.metaKey || event.altKey || !currentJob || busy) {
+        return;
+      }
+
       if (event.key === "ArrowLeft") {
         event.preventDefault();
         onSwipe(currentJob.id, "SKIP");
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
         onSwipe(currentJob.id, "SAVE");
+      } else if (event.code === "Space") {
+        event.preventDefault();
+        setExpandedJobId((prev) =>
+          prev === currentJob.id ? null : currentJob.id,
+        );
       }
     }
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [busy, currentJob, loading, onSwipe, shortcutsEnabled]);
+  }, [busy, canUndo, currentJob, loading, onSwipe, onUndo, shortcutsEnabled]);
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
     if (!currentJob || busy) return;
@@ -596,7 +612,7 @@ export function DiscoverView({
             </div>
 
             <p className="hidden text-center text-[11px] text-[#9b938c] sm:block">
-          Keyboard: Left arrow to skip · Right arrow to save
+          Keyboard: ← skip · → save · Space expand JD · Z / Ctrl+Z undo
         </p>
           </div>
 

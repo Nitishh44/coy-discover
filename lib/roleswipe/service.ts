@@ -193,13 +193,9 @@ function sanitizeApplyUrl(raw: string | undefined): string {
   }
 }
 
-function visibleJobsWhere(candidateId: string): Prisma.JobRoleWhereInput {
+function visibleJobsWhere(_candidateId: string): Prisma.JobRoleWhereInput {
   return {
     isActive: true,
-    OR: [
-      { createdByCandidateId: null },
-      { createdByCandidateId: candidateId },
-    ],
   };
 }
 

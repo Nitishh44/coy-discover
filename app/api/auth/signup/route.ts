@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { Redis } from "@upstash/redis";
 import {
   getDemoSessionTokenFromCookie,
   serializeAuthSessionCookie,
@@ -47,6 +49,41 @@ export async function POST(request: Request): Promise<Response> {
 
     const email = typeof body.email === "string" ? body.email : "";
     const password = typeof body.password === "string" ? body.password : "";
+
+    const otp = typeof body.otp === "string" ? body.otp.trim() : "";
+    if (!/^\d{6}$/.test(otp)) {
+      return jsonNoStore(
+        {
+          error:
+            "Please enter the 6-digit verification code sent to your email.",
+        },
+        400,
+      );
+    }
+
+    const url = process.env.UPSTASH_REDIS_REST_URL;
+    const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+    if (!url || !token) {
+      return jsonNoStore({ error: "OTP verification unavailable." }, 503);
+    }
+
+    const redis = new Redis({ url, token });
+    const normalizedEmail = email.trim().toLowerCase();
+    const otpKey = `roleswipe:signup-otp:${createHash("sha256").update(normalizedEmail, "utf8").digest("hex")}`;
+    const storedHash = await redis.get<string>(otpKey);
+    const providedHash = createHash("sha256")
+      .update(`${normalizedEmail}:${otp}`, "utf8")
+      .digest("hex");
+
+    if (!storedHash || storedHash !== providedHash) {
+      return jsonNoStore(
+        { error: "Invalid or expired verification code." },
+        400,
+      );
+    }
+
+    await redis.del(otpKey);
+
     const fullName =
       typeof body.fullName === "string" ? body.fullName : undefined;
     const role = body.role === "COMPANY" ? "COMPANY" : "CANDIDATE";

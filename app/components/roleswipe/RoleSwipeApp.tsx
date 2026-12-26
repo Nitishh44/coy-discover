@@ -14,6 +14,8 @@ import type {
 import { DashboardView } from "./DashboardView";
 import { AtsCheckerView } from "./AtsCheckerView";
 import { DiscoverView, type WorkModeFilter } from "./DiscoverView";
+import { CompanyProfileView } from "./CompanyProfileView";
+import { CompanyDashboardView } from "./CompanyDashboardView";
 import { AuthModal, type AuthMode, type ClientAuthUser } from "./AuthModal";
 import { PasteJdModal, type CreatePastedJobPayload } from "./PasteJdModal";
 import { ProfileView, type UpdateProfilePayload } from "./ProfileView";
@@ -43,6 +45,10 @@ const NAV_ITEMS: NavItem[] = [
   { id: "saved", label: "Saved", icon: "heart" },
   { id: "ats", label: "ATS", icon: "file" },
   { id: "profile", label: "Profile", icon: "users" },
+];
+const COMPANY_NAV_ITEMS: NavItem[] = [
+  { id: "home", label: "Dashboard", icon: "home" },
+  { id: "profile", label: "Company Profile", icon: "users" },
 ];
 
 function buildJobsQuery(
@@ -94,6 +100,7 @@ useEffect(() => {
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
   const [pasteModalOpen, setPasteModalOpen] = useState(false);
+  const [showCompanyView, setShowCompanyView] = useState(false);
   const [authUser, setAuthUser] = useState<ClientAuthUser | null>(null);
   const isCompany = authUser?.role === "COMPANY";
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -342,6 +349,7 @@ useEffect(() => {
   }
 
   function handleNavigate(tab: RoleSwipeTab) {
+    setShowCompanyView(false);
     setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -849,7 +857,7 @@ useEffect(() => {
           </button>
 
           <nav aria-label="Primary navigation" className="mt-8 space-y-1.5">
-            {NAV_ITEMS.map((item) => {
+            {(isCompany ? COMPANY_NAV_ITEMS : NAV_ITEMS).map((item) => {
               const active = activeTab === item.id;
               return (
                 <button
@@ -987,72 +995,87 @@ useEffect(() => {
           </div>
         </header>
 
-        {/* Active View */}
+       {/* Active View */}
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          {activeTab === "home" ? (
-            <DashboardView
-              candidate={candidate}
-              stats={stats}
-              onNavigate={handleNavigate}
-              onOpenPasteJd={isCompany ? () => setPasteModalOpen(true) : undefined}
-              
-            />
-          ) : null}
+          {isCompany ? (
+            activeTab === "profile" ? (
+              <CompanyProfileView
+                email={authUser.email}
+                onSignOut={() => void handleLogout()}
+              />
+            ) : (
+              <CompanyDashboardView
+                onOpenPasteJd={() => setPasteModalOpen(true)}
+                
+              />
+            )
+          ) : (
+            <>
+              {activeTab === "home" ? (
+                <DashboardView
+                  candidate={candidate}
+                  stats={stats}
+                  onNavigate={handleNavigate}
+                  onOpenPasteJd={undefined}
+                />
+              ) : null}
 
-          {activeTab === "discover" ? (
-            <DiscoverView
-              jobs={jobs}
-              loading={jobsLoading}
-              busy={swipeBusy}
-              canUndo={canUndo}
-              onOpenPasteJd={isCompany ? () => setPasteModalOpen(true) : undefined}
-              shortcutsEnabled={!pasteModalOpen && !authModalOpen}
-              workMode={workMode}
-              fresherOnly={fresherOnly}
-              search={search}
-              onWorkModeChange={handleWorkModeChange}
-              onFresherOnlyChange={handleFresherOnlyChange}
-              onSearchChange={setSearch}
-              onSwipe={handleSwipe}
-              onUndo={handleUndo}
-              onReset={handleReset}
-            />
-          ) : null}
+              {activeTab === "discover" ? (
+                <DiscoverView
+                  jobs={jobs}
+                  loading={jobsLoading}
+                  busy={swipeBusy}
+                  canUndo={canUndo}
+                  onOpenPasteJd={undefined}
+                  shortcutsEnabled={!pasteModalOpen && !authModalOpen}
+                  workMode={workMode}
+                  fresherOnly={fresherOnly}
+                  search={search}
+                  onWorkModeChange={handleWorkModeChange}
+                  onFresherOnlyChange={handleFresherOnlyChange}
+                  onSearchChange={setSearch}
+                  onSwipe={handleSwipe}
+                  onUndo={handleUndo}
+                  onReset={handleReset}
+                />
+              ) : null}
 
-          {activeTab === "saved" ? (
-            <SavedJobsView
-              savedJobs={savedJobs}
-              loading={savedLoading}
-              onUpdateSavedJob={handleUpdateSavedJob}
-              onRemoveSavedJob={handleRemoveSavedJob}
-              onGoToDiscover={() => handleNavigate("discover")}
-            />
-          ) : null}
+              {activeTab === "saved" ? (
+                <SavedJobsView
+                  savedJobs={savedJobs}
+                  loading={savedLoading}
+                  onUpdateSavedJob={handleUpdateSavedJob}
+                  onRemoveSavedJob={handleRemoveSavedJob}
+                  onGoToDiscover={() => handleNavigate("discover")}
+                />
+              ) : null}
 
-          {activeTab === "ats" ? (
-            <AtsCheckerView
-              candidate={candidate}
-              jobs={jobs}
-              savedJobs={savedJobs}
-              onGoToProfile={() => handleNavigate("profile")}
-              onToast={showToast}
-            />
-          ) : null}
+              {activeTab === "ats" ? (
+                <AtsCheckerView
+                  candidate={candidate}
+                  jobs={jobs}
+                  savedJobs={savedJobs}
+                  onGoToProfile={() => handleNavigate("profile")}
+                  onToast={showToast}
+                />
+              ) : null}
 
-          {activeTab === "profile" ? (
-            <ProfileView
-              key={candidate.id}
-              candidate={candidate}
-              onSave={handleSaveProfile}
-              onCandidateUpdated={handleCandidateUpdated}
-              onToast={showToast}
-              onGoToAts={() => handleNavigate("ats")}
-              authEmail={authUser?.email ?? null}
-              authBusy={authBusy}
-              onOpenAuth={openAuthModal}
-              onLogout={() => void handleLogout()}
-            />
-          ) : null}
+              {activeTab === "profile" ? (
+                <ProfileView
+                  key={candidate.id}
+                  candidate={candidate}
+                  onSave={handleSaveProfile}
+                  onCandidateUpdated={handleCandidateUpdated}
+                  onToast={showToast}
+                  onGoToAts={() => handleNavigate("ats")}
+                  authEmail={authUser?.email ?? null}
+                  authBusy={authBusy}
+                  onOpenAuth={openAuthModal}
+                  onLogout={() => void handleLogout()}
+                />
+              ) : null}
+            </>
+          )}
           <footer className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-[#eee5df] pt-5 text-xs text-[#8e867e] sm:flex-row">
             <p>
               RoleSwipe · Built by{" "}
